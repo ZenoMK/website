@@ -30,9 +30,14 @@
   a:hover{border-bottom-color:var(--train);}
 
   .topnav{font-family:var(--sans); font-size:13px; margin:0 0 30px; display:flex; gap:16px;}
-  .subscribe{margin:40px 0 8px; padding-top:16px; border-top:1px solid var(--rule-hard);}
-  .subscribe-label{font-family:var(--sans); font-size:13px; font-weight:700; color:var(--ink); margin:0 0 10px;}
-  .subscribe iframe{display:block; width:100%; max-width:480px; height:320px; border:1px solid var(--rule); background:#fff;}
+  .subscribe{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px 24px;
+    margin:40px 0 8px; padding:16px 0; border-top:1px solid var(--rule-hard); border-bottom:1px solid var(--rule);
+    font-family:var(--sans);}
+  .subscribe p{margin:0; font-size:13px; line-height:1.5; color:var(--muted);}
+  .subscribe p b{display:block; color:var(--ink); font-weight:700;}
+  .subscribe a.btn{display:inline-block; font-size:13px; font-weight:600; color:#fff; background:var(--ink);
+    border:0; padding:9px 16px; white-space:nowrap;}
+  .subscribe a.btn:hover{background:var(--train);}
   .pubdate{font-family:var(--sans); font-size:11.5px; color:var(--muted);
     margin:-14px 0 22px; letter-spacing:.01em;}
   .disclaimer{font-family:var(--sans); font-size:11px; line-height:1.55; color:var(--muted);
@@ -415,8 +420,8 @@
   </p>
 
   <div class="subscribe">
-    <p class="subscribe-label">Get new posts by email</p>
-    <iframe src="https://zenokujawa.substack.com/embed" title="Subscribe on Substack" frameborder="0" scrolling="no"></iframe>
+    <p><b>Get new posts by email</b>Free, delivered via Substack.</p>
+    <a class="btn" href="https://zenokujawa.substack.com/subscribe" target="_blank" rel="noopener noreferrer">Subscribe on Substack</a>
   </div>
 
   <h2 id="notes">Notes</h2>
