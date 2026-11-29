@@ -244,14 +244,14 @@
   <h3>Training</h3>
     <p>
       Most current frontier training demands are kept secret by the labs. Because calculating compute demand is reliant on many unpublished factors, we will use <a href="https://epoch.ai/data-insights/grok-4-training-resources">this estimate</a> of the largest run tracked by Epoch AI at the time of writing to put European compute into context. Epoch AI calculates that training Grok 4 (trained in 2025) required
-      246 million H100-hours<sup class="fnref" id="fnref-2"><a href="#fn-2">2</a></sup> and $490 million to perform 5&times;10<sup>26</sup> floating-point operations. We assume that Europe can split its compute budget the same way <a href="https://epoch.ai/data-insights/openai-compute-spend">OpenAI did in 2024</a> and devote about 70% to R&amp;D and 30% to inference (<a href="https://epoch.ai/data-insights/company-spending-breakdown">figures from other companies</a> indicate that this estimate sits in a reasonable range across the industry). We can now estimate how training a 2025 frontier model would fit into our budget after accounting for the fact that <a href="https://epoch.ai/gradient-updates/r-and-d-vs-training-compute">only around 10% of all R&amp;D compute appears to be spent on training the final model</a>, with the rest going to experiments<sup class="fnref" id="fnref-3"><a href="#fn-3">3</a></sup>.
+      246 million H100-hours and $490 million to perform 5&times;10<sup>26</sup> floating-point operations. We assume that Europe can split its compute budget the same way <a href="https://epoch.ai/data-insights/openai-compute-spend">OpenAI did in 2024</a> and devote about 70% to R&amp;D and 30% to inference (<a href="https://epoch.ai/data-insights/company-spending-breakdown">figures from other companies</a> indicate that this estimate sits in a reasonable range across the industry). We can now estimate how training a 2025 frontier model would fit into our budget after accounting for the fact that <a href="https://epoch.ai/gradient-updates/r-and-d-vs-training-compute">only around 10% of all R&amp;D compute appears to be spent on training the final model</a>, with the rest going to experiments<sup class="fnref" id="fnref-2"><a href="#fn-2">2</a></sup>.
     </p>
 
   <figure class="fig" data-fig="one">
     <div class="fig-top">
       <p class="fig-title"><span class="fignum">Figure 1</span>Training demand as a share of Europe&rsquo;s training compute budget</p>
     </div>
-    <p class="fig-cap">We model the share of European training compute needed to train a 2025 frontier model.<sup class="fnref" id="fnref-4"><a href="#fn-4">4</a></sup> For the training compute demand needed for a 2026 frontier model, we assume the demand follows the 5x year-on-year trend observed by Epoch AI. We consider two scenarios, a fleet consisting only of H100s or only of B200s.</p>
+    <p class="fig-cap">We model the share of European training compute needed to train a 2025 frontier model.<sup class="fnref" id="fnref-3"><a href="#fn-3">3</a></sup> For the training compute demand needed for a 2026 frontier model, we assume the demand follows the 5x year-on-year trend observed by Epoch AI. We consider two scenarios, a fleet consisting only of H100s or only of B200s.<sup class="fnref" id="fnref-4"><a href="#fn-4">4</a></sup></p>
     <div class="fleet">
       <p class="fleet-h">H100 fleet <span>7.2B H100-equivalent hours a year of available R&amp;D compute</span></p>
       <div class="frow2">
@@ -416,20 +416,17 @@
             run the numbers assuming we can use up the entirety of our 0.8GW budget using H100s.
           </p></li>
     <li id="fn-2"><p>
-            The <b>246 million H100-hours</b> figure comes directly from
-            <a href="https://epoch.ai/data-insights/grok-4-training-resources">Epoch AI&rsquo;s estimate</a>. The 2026 frontier
-            estimate applies Epoch AI&rsquo;s observed <b>5&times;/yr</b> growth to give ~1.23 billion
-            H100-hours. For B200s, the same job requires roughly H100-hours &divide; 2.25 (due to compute improvements),
-            each drawing 1,000W vs 700W, giving a factor of ~1.57&times; to convert from H100-hours.
-          </p></li>
-    <li id="fn-3"><p>
             While the rest of the R&amp;D budget might not be fully attributable to the final run that produces
             the frontier model, it is nevertheless necessary to sustain competition at the frontier level.
           </p></li>
-    <li id="fn-4"><p>
+    <li id="fn-3"><p>
             We assume the model has the same compute requirements as the final training run for Grok 4
             using Epoch AI&rsquo;s numbers, assuming a 10% share of R&amp;D compute devoted to the final run
             and a 70/30 split between R&amp;D/inference compute.
+          </p></li>
+    <li id="fn-4"><p>
+            For B200s, a given job requires roughly H100-hours &divide; 2.25 (due to compute improvements),
+            each drawing 1,000W vs 700W, giving a factor of ~1.57&times; more H100-equivalent hours per watt.
           </p></li>
     <li id="fn-5"><p>
             Applying a 15% European share derived from country usage in the
