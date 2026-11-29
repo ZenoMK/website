@@ -29,7 +29,10 @@
   a{color:var(--train); text-decoration:none; border-bottom:1px solid rgba(47,93,124,.32);}
   a:hover{border-bottom-color:var(--train);}
 
-  .topnav{font-family:var(--sans); font-size:13px; margin:0 0 30px;}
+  .topnav{font-family:var(--sans); font-size:13px; margin:0 0 30px; display:flex; gap:16px;}
+  .subscribe{margin:40px 0 8px; padding-top:16px; border-top:1px solid var(--rule-hard);}
+  .subscribe-label{font-family:var(--sans); font-size:13px; font-weight:700; color:var(--ink); margin:0 0 10px;}
+  .subscribe iframe{display:block; width:100%; max-width:480px; height:320px; border:1px solid var(--rule); background:#fff;}
   .pubdate{font-family:var(--sans); font-size:11.5px; color:var(--muted);
     margin:-14px 0 22px; letter-spacing:.01em;}
   .disclaimer{font-family:var(--sans); font-size:11px; line-height:1.55; color:var(--muted);
@@ -149,7 +152,7 @@
   /* PDF / print */
   @page{ size:A4; margin:19mm 16mm 20mm; }
   @media print{
-    .topnav{display:none;}
+    .topnav, .subscribe{display:none;}
     *{-webkit-print-color-adjust:exact; print-color-adjust:exact;}
     body{background:#fff; font-size:10.5pt; line-height:1.5;}
     .wrap{max-width:none; padding:0;}
@@ -185,7 +188,7 @@
 <body>
 <div class="wrap"><div class="col">
 
-  <nav class="topnav" aria-label="Main navigation"><a href="/" target="_self">Home</a></nav>
+  <nav class="topnav" aria-label="Main navigation"><a href="/" target="_self">Home</a><a href="https://zenokujawa.substack.com" target="_blank" rel="noopener noreferrer">Subscribe</a></nav>
 
   <h1>What does Europe's "2GW of compute" actually mean?</h1>
   <p class="pubdate">19 September 2026</p>
@@ -410,6 +413,11 @@
   <p>
     I thank Luke Emberson for the constructive feedback on this post.
   </p>
+
+  <div class="subscribe">
+    <p class="subscribe-label">Get new posts by email</p>
+    <iframe src="https://zenokujawa.substack.com/embed" title="Subscribe on Substack" frameborder="0" scrolling="no"></iframe>
+  </div>
 
   <h2 id="notes">Notes</h2>
   <ol class="notes">
