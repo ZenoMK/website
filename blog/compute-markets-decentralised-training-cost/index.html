@@ -30,8 +30,8 @@ window.MathJax = { tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\
     margin:32px 0 10px;}
   p{font-size:17px; line-height:1.62; margin:0 0 17px;}
   i{color:#33405a;}
-  a{color:var(--train); text-decoration:none; border-bottom:1px solid rgba(47,93,124,.32);}
-  a:hover{border-bottom-color:var(--train);}
+  a{color:var(--text); text-decoration:none; border-bottom:1px solid rgba(38,48,60,.32);}
+  a:hover{border-bottom-color:var(--text);}
 
   .topnav{font-family:var(--sans); font-size:13px; margin:0 0 30px; display:flex; gap:16px;}
   .subscribe{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px 24px;
@@ -54,7 +54,7 @@ window.MathJax = { tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\
 
   .fnref{font-size:9.5px; line-height:0; vertical-align:super; margin-left:1px;
     font-family:var(--sans); font-weight:600;}
-  .fnref a{color:var(--train); border-bottom:0;}
+  .fnref a{color:var(--text); border-bottom:0;}
   .notes{margin:0 0 8px; padding-left:27px; list-style:none; counter-reset:fn;}
   .notes li{font-family:var(--sans); font-size:12px; line-height:1.6; color:var(--muted);
     margin:0 0 15px; position:relative;}
@@ -223,7 +223,7 @@ window.MathJax = { tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\
   <p class="disclaimer">This blog post is published in my personal capacity. The information and views set out in this post are mine and do not necessarily reflect the official opinion of the European Commission.</p>
 
 <p>I've been fascinated by compute markets lately. In short, compute markets are exchanges where compute (measured in GPU-hours) can be traded between compute providers and compute consumers either in terms of actual GPU-hours or in the form of futures. The latter is particularly relevant to anyone wanting to de-risk their exposure to a change in price, just as in any other commodities market. There are a few reasons why compute is bound to trade differently from other commodities which I won't go into here, but a good explainer can be found <a href="https://aishwaryamahesh.substack.com/p/the-futures-of-compute">here</a>.</p>
-<p>To me, compute markets are the obvious conclusion of treating the maturation of AI as an industrial buildout with compute as its principal input. As capacity is fragmented, I have been wondering how they interact with decentralised training to allocate fragmented compute most efficiently. Specifically, could you lower the overall cost of a training run compared to a standard centralised training run by buying fragmented compute capacity off a compute market?</p>
+<p>To me, compute markets are the obvious conclusion of treating the maturation of AI as an industrial buildout with compute as its principal input. As capacity is fragmented, I have been wondering how they interact with decentralised training to allocate fragmented compute most efficiently. Specifically, could you lower the overall cost of training a given model compared to a standard centralised training run by buying fragmented compute capacity off a compute market?</p>
 <p>Below, I show that "buying the cheapest run" using decentralised training would break even at just a 21.5% discount on overall compute cost compared to buying centralised compute, assuming we have fast connections and (as is currently common with neoclouds) free data egress.</p>
 <h2>How could "buying the cheapest run" work?</h2>
 <p>After deciding on the parameters of the run (model size \(N\), training set size \(D\) [<a class="fnlink" href="#fn-1">1</a>], etc.), we can estimate the number of GPU-hours needed for the training run in a centralised training scenario. To determine the cost savings of a decentralised run, we can then decide on the maximum number of distinct training locations [<a class="fnlink" href="#fn-2">2</a>] and determine the overhead in GPU-hours needed to train using a decentralised method. Using the compute market data then allows for a cost comparison between the total cost of compute for the centralised and decentralised training (for which we also account for bandwidth, but more on that below). We now show how this breakeven analysis can be done using cost models for both types of runs.</p>

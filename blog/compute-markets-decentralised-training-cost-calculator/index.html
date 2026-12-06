@@ -1,0 +1,810 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DiLoCo Cost Calculator</title>
+<meta name="description" content="Is decentralised DiLoCo training cheaper than one colocated run? Built on the scaling laws of Charles et al., NeurIPS 2025.">
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f7; --surface: #fcfcfb; --ink: #0b0b0b; --ink-2: #52514e; --muted: #898781;
+  --grid: #e1e0d9; --axis: #c3c2b7; --ring: rgba(11,11,11,0.10);
+  --series-1: #2a78d6; --series-2: #eb6834;
+  --warn-bg: #fff6e0; --warn-ink: #7a4f00; --bad-bg: #fde8e8; --bad-ink: #9b1c1c; --good-ink: #006300;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --page: #0d0d0d; --surface: #1a1a19; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #898781;
+    --grid: #2c2c2a; --axis: #383835; --ring: rgba(255,255,255,0.10);
+    --series-1: #3987e5; --series-2: #d95926;
+    --warn-bg: #2e2510; --warn-ink: #f2c66d; --bad-bg: #3a1717; --bad-ink: #f3a5a5; --good-ink: #0ca30c;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0d0d0d; --surface: #1a1a19; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #898781;
+  --grid: #2c2c2a; --axis: #383835; --ring: rgba(255,255,255,0.10);
+  --series-1: #3987e5; --series-2: #d95926;
+  --warn-bg: #2e2510; --warn-ink: #f2c66d; --bad-bg: #3a1717; --bad-ink: #f3a5a5; --good-ink: #0ca30c;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 1240px; margin: 0 auto; padding: 24px 16px 64px; }
+h1 { font-size: 22px; margin: 0 0 4px; }
+.lede { color: var(--ink-2); margin: 0 0 20px; max-width: 75ch; }
+.layout { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 20px; align-items: start; }
+.layout > * { min-width: 0; }
+@media (max-width: 880px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+.card { background: var(--surface); border: 1px solid var(--ring); border-radius: 10px; padding: 16px; }
+.inputs { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; }
+@media (max-width: 880px) { .inputs { position: static; max-height: none; } }
+.inputs h2, .out h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 16px 0 8px; font-weight: 600; }
+.inputs h2:first-of-type { margin-top: 4px; }
+.field { display: grid; grid-template-columns: 1fr 124px; gap: 4px 8px; align-items: center; margin-bottom: 10px; }
+.field label { font-size: 13px; color: var(--ink-2); }
+.field input[type=range] { grid-column: 1 / -1; width: 100%; accent-color: var(--series-1); margin: 0; }
+.field input[type=number], .field select { width: 100%; font: inherit; font-variant-numeric: tabular-nums; padding: 3px 6px; border: 1px solid var(--axis); border-radius: 6px; background: var(--page); color: var(--ink); }
+.hint { font-size: 12px; color: var(--muted); }
+.field .hint { grid-column: 1 / -1; font-size: 12px; color: var(--muted); margin-top: -2px; }
+.chips { grid-column: 1 / -1; display: flex; gap: 6px; flex-wrap: wrap; }
+button { font: inherit; border: 1px solid var(--axis); background: var(--page); color: var(--ink); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+button:hover { border-color: var(--muted); }
+button.primary { background: var(--series-1); border-color: var(--series-1); color: #fff; }
+.toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.tile .k { font-size: 12px; color: var(--ink-2); }
+.tile .v { font-size: 26px; font-weight: 600; margin-top: 2px; }
+.tile .s { font-size: 12px; color: var(--muted); }
+.charts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+@media (max-width: 1100px) { .charts { grid-template-columns: 1fr; } }
+.chart h3 { margin: 0; font-size: 14px; }
+.chart h3 { margin-bottom: 6px; }
+.chart > svg { width: 100%; height: auto; display: block; overflow: visible; }
+.chart > svg text { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.tip { position: fixed; pointer-events: none; background: var(--surface); border: 1px solid var(--ring); box-shadow: 0 4px 16px rgba(0,0,0,.12); border-radius: 8px; padding: 6px 9px; font-size: 12px; color: var(--ink); display: none; z-index: 10; white-space: nowrap; }
+.tip b { font-variant-numeric: tabular-nums; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+td { padding: 4px 6px; border-bottom: 1px solid var(--grid); vertical-align: top; }
+td:last-child { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+td.grp { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; padding-top: 12px; border-bottom: none; }
+td .src { color: var(--muted); font-size: 11px; }
+details summary { cursor: pointer; color: var(--ink-2); margin-top: 8px; }
+.details-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; align-items: start; }
+@media (max-width: 700px) { .details-grid { grid-template-columns: 1fr; } }
+.notes { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 6px; }
+.notes:empty { display: none; }
+.notes li { background: var(--warn-bg); color: var(--warn-ink); border-radius: 8px; padding: 8px 10px; font-size: 13px; overflow-wrap: anywhere; }
+button.small { font-size: 12px; padding: 2px 8px; }
+button:disabled { opacity: .5; cursor: default; }
+.err { color: var(--bad-ink); background: var(--bad-bg); padding: 10px; border-radius: 8px; }
+footer { color: var(--muted); font-size: 12px; margin-top: 24px; }
+a { color: var(--series-1); }
+mjx-container[jax="SVG"] { font-size: 105%; }
+.tile .k mjx-container, .tile .s mjx-container { font-size: 100%; }
+</style>
+<script>
+window.MathJax = {
+  tex: { inlineMath: [["\\(", "\\)"]], displayMath: [] },
+  svg: { fontCache: "global" },
+  options: { skipHtmlTags: ["script", "style", "textarea", "select", "option", "svg"] },
+};
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js" defer></script>
+</head>
+<body>
+<main>
+  <h1>DiLoCo cost calculator</h1>
+  <p style="margin:0 0 20px">This calculator implements the breakeven analysis from the blog post <a href="https://zeno-kujawa.eu/blog/compute-markets-decentralised-training-cost"><i>Can compute markets lower GPU expenses via decentralised training?</i></a>, based on the figures in Charles et al., <a href="https://doi.org/10.52202/085713-3559"><i>Communication-Efficient Language Model Training Scales Reliably and Robustly: Scaling Laws for DiLoCo</i></a> (NeurIPS 2025).
+    The assumptions and default values are the same as set out in the blog post, and we keep model size fixed at \(N = 10\,\mathrm{B}\), trained on H100s. 
+    Where possible, we use the measured losses and hyperparameters from the paper; where not possible, we use the fitted scaling laws.
+  </p>
+
+  <div class="layout">
+    <form class="card inputs" id="form" onsubmit="return false">
+      <div class="toolbar">
+        <button type="button" class="primary" id="example">Load worked example</button>
+      </div>
+
+      <h2>Training run</h2>
+      <div class="field"><label for="lambda">Overtraining \(\lambda\)</label><input type="number" id="lambda" step="any" min="0.01">
+        <input type="range" data-for="lambda" data-log min="-1" max="2" step="0.001">
+        <div class="hint">\(\lambda\) is the overtraining factor compared to Chinchilla-optimal training, so \(D = 20\lambda N\). <span id="tokensOut"></span></div>
+        <div class="chips"><button type="button" data-lambda="1">\(\lambda = 1\)</button><button type="button" data-lambda="4">\(\lambda = 4\)</button><button type="button" data-lambda="16">\(\lambda = 16\)</button></div></div>
+
+      <h2>Sites and schedule</h2>
+      <div class="field"><label for="sites">Sites \(M\)</label><select id="sites"><option value="0">DP only</option><option>1</option><option>2</option><option>4</option><option value="8">8 (extrapolated)</option></select></div>
+      <div class="field"><label for="sync_every">Inner steps per sync \(s\)</label><input type="number" id="sync_every" step="1" min="1">
+      </div>
+      <div class="field"><label for="deadline_h">Deadline \(t_\mathrm{wall}\) (hours)</label><input type="number" id="deadline_h" step="any" min="1">
+        <input type="range" data-for="deadline_h" min="24" max="4380" step="24"></div>
+      <div class="field"><label for="mfu">MFU</label><input type="number" id="mfu" step="0.01" min="0.01" max="1">
+        <input type="range" data-for="mfu" min="0.1" max="0.8" step="0.01"></div>
+
+      <h2>Network</h2>
+      <div class="field"><label for="bandwidth_gbps">Slowest link \(W_1\) (Gbit/s)</label><input type="number" id="bandwidth_gbps" step="any" min="0.001">
+        <input type="range" data-for="bandwidth_gbps" data-log min="0" max="3" step="0.01">
+        <div class="chips"><button type="button" class="small" id="cheapest">Find cheapest \(W_1\)</button></div></div>
+      <div class="field"><label for="latency_ms">Highest latency \(\varepsilon_1\) (ms)</label><input type="number" id="latency_ms" step="any" min="0">
+        <input type="range" data-for="latency_ms" data-log min="-1" max="3" step="0.01"></div>
+      <div class="field"><label for="net_price_per_mbps_month">Link price ($/Mbit/s/month)</label><input type="number" id="net_price_per_mbps_month" step="any" min="0"></div>
+      <div class="field"><label for="egress_per_gb">Egress cost ($/GB)</label><input type="number" id="egress_per_gb" step="any" min="0"></div>
+
+      <h2>GPU prices</h2>
+      <div class="field"><label for="price_central">Centralised \(P_c\) ($/GPU-h)</label><input type="number" id="price_central" step="any" min="0"></div>
+      <div class="field"><label for="price_decentral">Decentralised \(P_d\) ($/GPU-h)</label><input type="number" id="price_decentral" step="any" min="0">
+        <div class="hint">Leave empty to use \(P_c\).</div></div>
+    </form>
+
+    <section class="out">
+      <div id="error"></div>
+      <div class="tiles" id="tiles"></div>
+      <ul class="notes" id="notes"></ul>
+      <div class="charts">
+        <div class="card chart"><h3>GPU-hours vs bandwidth</h3><svg id="chart1" viewBox="0 0 520 300" role="img" aria-label="GPU-hours versus bandwidth"></svg></div>
+        <div class="card chart"><h3>Breakeven discount vs bandwidth</h3><svg id="chart2" viewBox="0 0 520 300" role="img" aria-label="Breakeven discount versus bandwidth"></svg></div>
+      </div>
+      <div class="card" style="margin-top:12px">
+        <h2 style="margin-top:0">All outputs</h2>
+        <div class="details-grid" id="details"></div>
+        <details><summary>Chart data as a table</summary><div id="chartTable"></div></details>
+      </div>
+    </section>
+  </div>
+</main>
+<div class="tip" id="tip"></div>
+
+<!-- ===================================================================== MODEL
+     Mirror of diloco_cost/constants.py + diloco_cost/model.py. Keep in sync;
+     tests/test_js_parity.py runs this block in Node and compares with Python. -->
+<script id="diloco-model">
+const DilocoModel = (() => {
+  const DP = 0;
+  const K = {
+    TESTED_M: [1, 2, 4, 8],
+    LOSS_FIT: { 0: [18.129, -0.0953], 1: [18.363, -0.0961], 2: [18.768, -0.0969], 4: [19.762, -0.0992], 8: [21.051, -0.1018] }, // Table 8
+    INNER_LR_FIT: { 0: [16319.2, -0.819], 1: [74620.6, -0.945], 2: [3978.82, -0.780], 4: [4512.99, -0.789], 8: [618986.0, -1.102] }, // Table 9
+    BATCH_FIT: { 0: [462.68, 0.281], 1: [27.873, 0.435], 2: [15.749, 0.479], 4: [10.957, 0.510], 8: [38.072, 0.455] }, // Table 10 (tokens)
+    JOINT_LOSS_FIT: [19.226, -0.0985, 0.0116], // Table 11
+    JOINT_INNER_LR_FIT: [22256.0, -0.8827, 0.2929], // Table 11
+    JOINT_BATCH_FIT: [14.521, 0.4695, 0.3399], // Table 11 (tokens)
+    MEASURED_LOSS: [ // 35M–2.4B: arXiv v1 Table 4 (proceedings: Figure 1 only); 4B and 10B: Table 4
+      [35e6, { 0: 3.485, 1: 3.482, 2: 3.508, 4: 3.554, 8: 3.621 }],
+      [90e6, { 0: 3.167, 1: 3.162, 2: 3.182, 4: 3.213, 8: 3.265 }],
+      [180e6, { 0: 2.950, 1: 2.943, 2: 2.957, 4: 2.981, 8: 3.019 }],
+      [335e6, { 0: 2.784, 1: 2.777, 2: 2.788, 4: 2.808, 8: 2.841 }],
+      [550e6, { 0: 2.653, 1: 2.645, 2: 2.657, 4: 2.673, 8: 2.698 }],
+      [1.3e9, { 0: 2.460, 1: 2.451, 2: 2.464, 4: 2.472, 8: 2.493 }],
+      [2.4e9, { 0: 2.326, 1: 2.317, 2: 2.323, 4: 2.332, 8: 2.351 }],
+      [4e9, { 0: 2.224, 1: 2.219, 2: 2.220, 4: 2.230 }],
+      [10e9, { 0: 2.090, 1: 2.086, 2: 2.086, 4: 2.096 }],
+    ],
+    OUTER_LR_MEASURED: [ // Figure 5 heatmap cells
+      [35e6, { 1: 0.6, 2: 0.6, 4: 0.6, 8: 1.0 }],
+      [90e6, { 1: 0.4, 2: 0.6, 4: 0.8, 8: 0.8 }],
+      [180e6, { 1: 0.6, 2: 0.6, 4: 0.6, 8: 0.8 }],
+      [335e6, { 1: 0.4, 2: 0.6, 4: 0.6, 8: 0.8 }],
+      [550e6, { 1: 0.4, 2: 0.6, 4: 0.6, 8: 0.8 }],
+      [1.3e9, { 1: 0.4, 2: 0.6, 4: 0.6, 8: 0.8 }],
+      [2.4e9, { 1: 0.4, 2: 0.6, 4: 0.6, 8: 0.8 }],
+    ],
+    OUTER_LR: { 1: 0.4, 2: 0.6, 4: 0.6, 8: 0.8 }, // Figure 5, N >= 335M
+    OUTER_LR_CONSTANT_FROM_N: 335e6,
+    VALIDATED_SIZES: [4e9, 10e9],
+    VALIDATED_LARGE_M: [0, 1, 2, 4],
+    MIN_TESTED_N: 35e6, MAX_SWEPT_N: 2.4e9, MAX_TESTED_N: 10e9,
+    CHINCHILLA_TOKENS_PER_PARAM: 20.0,
+    TESTED_OVERTRAIN: [1.0, 4.0, 16.0],
+    OVERTRAIN_M: [0, 1, 2, 4],
+    MAX_OVERTRAIN_N: 2.4e9,
+    TESTED_H: [1, 5, 10, 30, 100, 300],
+    FIT_H: 30,
+    SEQUENCE_LENGTH: 2048,
+    SECONDS_PER_HOUR: 3600.0,
+    DEFAULT_HOURS_PER_MONTH: 720.0,
+  };
+
+  const DEFAULTS = {
+    deadline_h: 720.0, mfu: 0.40, sync_every: 30, bandwidth_gbps: 100.0, latency_s: 0.1,
+    price_central: 2.90, price_decentral: null, bits: 16, gpu_flops_per_s: 989e12,
+    net_price_per_mbps_month: 0.08, hours_per_month: 720.0, egress_per_gb: 0.0, penalty: "measured", batch_law: "joint",
+  };
+  const WORKED_EXAMPLE = { ...DEFAULTS, n_params: 10e9, tokens: 3.2e12, sites: 4, deadline_h: 720.0, mfu: 0.40,
+    sync_every: 30, bandwidth_gbps: 95.1, latency_s: 0.1, price_central: 2.90, penalty: "measured", batch_law: "joint", hours_per_month: 720.0 };
+
+  // ------------------------------------------------------------ scaling laws
+  const powerLaw = ([a, alpha], n) => a * n ** alpha;
+  const jointPowerLaw = ([a, alpha, beta], n, m) => a * n ** alpha * m ** beta;
+
+  function checkSites(m) {
+    if (m !== DP && !K.TESTED_M.includes(m)) throw new Error(`M must be 0 (DP) or one of 1, 2, 4, 8; the paper has no fits for M=${m}`);
+  }
+  function lookup(table, n, m) {
+    for (const [size, row] of table) {
+      if (Math.abs(n / size - 1) < 0.02) return row[m] ?? null;
+    }
+    return null;
+  }
+  const measuredLoss = (n, m) => lookup(K.MEASURED_LOSS, n, m);
+  function penaltySource(n, m, mode) {
+    if (mode !== "measured" && mode !== "fit") throw new Error(`unknown penalty mode '${mode}'`);
+    if (mode === "measured" && measuredLoss(n, DP) !== null && measuredLoss(n, m) !== null) return "measured";
+    return "fit";
+  }
+  // Step 2: p = (L_0(N) / L_M(N))^(1/α), joint law (Table 11) vs DP law (Table 8), α = -0.0985.
+  function paramPenalty(n, m, mode) {
+    if (m === DP) return 1.0;
+    const alpha = K.JOINT_LOSS_FIT[1];
+    if (penaltySource(n, m, mode) === "measured") return (measuredLoss(n, DP) / measuredLoss(n, m)) ** (1 / alpha);
+    return (powerLaw(K.LOSS_FIT[DP], n) / jointPowerLaw(K.JOINT_LOSS_FIT, n, m)) ** (1 / alpha);
+  }
+  function outerLearningRate(n, m) {
+    const measured = lookup(K.OUTER_LR_MEASURED, n, m);
+    return measured === null ? K.OUTER_LR[m] : measured;
+  }
+  function batchSizeTokens(n, m, law) {
+    if (law === "joint" && m !== DP) return jointPowerLaw(K.JOINT_BATCH_FIT, n, m);
+    return powerLaw(K.BATCH_FIT[m], n);
+  }
+  function innerLearningRate(n, m, law) {
+    if (law === "joint" && m !== DP) return jointPowerLaw(K.JOINT_INNER_LR_FIT, n, m);
+    return powerLaw(K.INNER_LR_FIT[m], n);
+  }
+
+  // ------------------------------------------------------- compute and comms
+  const gpuFlopsPerHour = (cfg) => cfg.gpu_flops_per_s * K.SECONDS_PER_HOUR;
+  const gpuHours = (n, d, cfg) => 6 * n * d / (gpuFlopsPerHour(cfg) * cfg.mfu);
+  const syncPayloadBits = (nPrime, m, bits) => 2 * bits * nPrime * (1 - 1 / m);
+  function commHoursSimple(nSync, payloadBits, cfg) {
+    const tSyncS = payloadBits / (cfg.bandwidth_gbps * 1e9) + cfg.latency_s;
+    return nSync * tSyncS / K.SECONDS_PER_HOUR;
+  }
+  function gpusForDeadline(computeH, commH, deadlineH) {
+    if (commH >= deadlineH) return null;
+    return Math.ceil(computeH / (deadlineH - commH));
+  }
+  function minBandwidthGbps(payloadBits, nSync, cfg) {
+    const spareS = cfg.deadline_h * K.SECONDS_PER_HOUR - nSync * cfg.latency_s;
+    return spareS > 0 ? payloadBits * nSync / spareS / 1e9 : Infinity;
+  }
+  const networkCost = (cfg) => cfg.sites * cfg.bandwidth_gbps * 1e3 * cfg.net_price_per_mbps_month * cfg.deadline_h / cfg.hours_per_month;
+  const breakevenDiscount = (centralCost, distGpuHours, priceCentral, overheads) => 1 - (centralCost - overheads) / (priceCentral * distGpuHours);
+
+  // ---------------------------------------------------------------- warnings
+  const near = (x, values, tol = 0.02) => values.some((v) => Math.abs(x / v - 1) <= tol);
+  // Mirrors model._short: 3 significant figures with k/M/B/T suffixes.
+  function g3(x) {
+    for (const [u, s] of [[1e12, "T"], [1e9, "B"], [1e6, "M"], [1e3, "k"]]) {
+      if (Math.abs(x) >= u) return Number((x / u).toPrecision(3)).toString() + s;
+    }
+    return Number(x.toPrecision(3)).toString();
+  }
+
+  function scopeWarnings(cfg, nPrime) {
+    const out = [];
+    const warn = (code, message) => out.push({ code, message });
+    const m = cfg.sites, overtrain = cfg.tokens / (K.CHINCHILLA_TOKENS_PER_PARAM * cfg.n_params);
+    const mLabel = m === DP ? "DP" : `M=${m}`;
+    for (const [label, n] of [["N", cfg.n_params], ["N'", nPrime]]) {
+      if (n < K.MIN_TESTED_N || n > K.MAX_TESTED_N * 1.02) {
+        warn("size-extrapolation", `${label}=${g3(n)} is outside the tested range 35M–10B (Table 3).`);
+      } else if (n > K.MAX_SWEPT_N * 1.02) {
+        if (!K.VALIDATED_LARGE_M.includes(m)) {
+          warn("size-extrapolation", `${label}=${g3(n)} with ${mLabel}: M=8 was only tested up to 2.4B.`);
+        } else if (!near(n, K.VALIDATED_SIZES)) {
+          warn("size-interpolation", `${label}=${g3(n)} is between the swept range (≤2.4B) and the ` +
+            "4B/10B validation runs (Table 4); fits are used without a sweep at this size.");
+        }
+      }
+    }
+    if (!near(overtrain, K.TESTED_OVERTRAIN)) {
+      const kind = overtrain > 16.32 || overtrain < 0.98 ? "overtrain-extrapolation" : "overtrain-interpolation";
+      warn(kind, `Overtraining λ = D/(20N) = ${g3(overtrain)}; the paper tested λ ∈ {1, 4, 16} (Section 5).`);
+    }
+    if (overtrain > 1.02) {
+      if (cfg.n_params > K.MAX_OVERTRAIN_N * 1.02) {
+        warn("overtrain-extrapolation", `Overtraining was only tested up to 2.4B (Figures 7 and 17); N=${g3(cfg.n_params)}.`);
+      }
+      if (!K.OVERTRAIN_M.includes(m)) warn("overtrain-extrapolation", "Overtraining was not tested for M=8 (Section 5).");
+      warn("overtrain-assumption", "Loss and batch-size laws are fitted at λ=1 on C4. Section 5 reuses λ=1 " +
+        "hyperparameters and finds parallel scaling (Figure 7) but fits no λ-dependent law, so the " +
+        "parameter penalty and batch size here assume λ=1 values carry over.");
+    }
+    if (m !== DP) {
+      if (!K.TESTED_H.includes(cfg.sync_every)) {
+        const kind = cfg.sync_every > Math.max(...K.TESTED_H) ? "sync-extrapolation" : "sync-interpolation";
+        warn(kind, `s=${cfg.sync_every}: the paper swept H ∈ {1, 5, 10, 30, 100, 300} (Section 5).`);
+      }
+      if (cfg.sync_every !== K.FIT_H) {
+        warn("sync-assumption", "All loss laws use H=30. Figure 15 shows loss rises with H for H>1 (less so " +
+          `for large N and M=1) but gives no fitted law, so the penalty is NOT adjusted for s=${cfg.sync_every}.`);
+      }
+      if (nPrime < K.OUTER_LR_CONSTANT_FROM_N && lookup(K.OUTER_LR_MEASURED, nPrime, m) === null) {
+        warn("outer-lr", `N'=${g3(nPrime)} is below 335M and not a swept size; the best outer LR ` +
+          "is only constant for N ≥ 335M (Figure 5), so the 335M value is used.");
+      }
+      if (m === 1) {
+        warn("single-site", "M=1 is one site: the ring formulas give zero payload, but the latency term " +
+          "and one network link are still charged, as in the blog's formulas.");
+      }
+    }
+    return out;
+  }
+
+  // ------------------------------------------------------------------ result
+  const RESULT_KEYS = ["flops", "central_gpu_hours", "central_gpus", "central_cost",
+    "overtrain_multiplier", "loss_dp_fit", "loss_dp_measured", "dp_batch_tokens", "dp_learning_rate", "penalty", "penalty_source",
+    "n_prime", "d_prime", "dist_compute_gpu_hours", "loss_m_fit", "loss_m_joint", "loss_m_measured",
+    "batch_sequences", "batch_tokens", "inner_steps", "n_sync", "inner_learning_rate", "outer_learning_rate",
+    "weight_decay", "payload_bits", "sync_time_s", "comm_hours", "compute_utilisation", "min_bandwidth_gbps",
+    "feasible", "gpus", "gpus_per_site", "gpus_provisioned", "dist_gpu_hours", "network_cost",
+    "egress_bytes_per_site_per_sync", "egress_bytes_per_site", "egress_bytes_total", "egress_cost", "dist_cost",
+    "breakeven_discount", "warnings"];
+
+  function evaluate(input) {
+    const cfg = { ...DEFAULTS, ...input };
+    checkSites(cfg.sites);
+    const m = cfg.sites, n = cfg.n_params, d = cfg.tokens;
+    const r = Object.fromEntries(RESULT_KEYS.map((k) => [k, null]));
+    r.penalty = 1.0;
+    r.warnings = [];
+
+    // Step 1: centralised data-parallel baseline.
+    const centralH = gpuHours(n, d, cfg);
+    r.flops = 6 * n * d;
+    r.central_gpu_hours = centralH;
+    r.central_gpus = Math.ceil(centralH / cfg.deadline_h);
+    r.central_cost = centralH * cfg.price_central;
+    r.overtrain_multiplier = d / (K.CHINCHILLA_TOKENS_PER_PARAM * n);
+    r.loss_dp_fit = powerLaw(K.LOSS_FIT[DP], n);
+    r.loss_dp_measured = measuredLoss(n, DP);
+    r.dp_batch_tokens = batchSizeTokens(n, DP, "independent");
+    r.dp_learning_rate = innerLearningRate(n, DP, "independent");
+    if (m === DP) {
+      r.warnings = scopeWarnings(cfg, n);
+      return r;
+    }
+
+    // Step 2: parameter penalty; tokens per parameter held fixed.
+    const p = paramPenalty(n, m, cfg.penalty);
+    const nPrime = p * n, dPrime = p * d;
+    r.penalty = p; r.n_prime = nPrime; r.d_prime = dPrime;
+    r.penalty_source = penaltySource(n, m, cfg.penalty);
+    r.loss_m_fit = powerLaw(K.LOSS_FIT[m], n);
+    r.loss_m_joint = jointPowerLaw(K.JOINT_LOSS_FIT, n, m);
+    r.loss_m_measured = measuredLoss(n, m);
+
+    // Step 3: compute-only GPU-hours for the bigger model.
+    const computeH = gpuHours(nPrime, dPrime, cfg);
+    r.dist_compute_gpu_hours = computeH;
+
+    // Step 4: steps and syncs from the batch-size law, evaluated at N'.
+    r.batch_tokens = batchSizeTokens(nPrime, m, cfg.batch_law);
+    r.batch_sequences = r.batch_tokens / K.SEQUENCE_LENGTH;
+    r.inner_steps = dPrime / r.batch_tokens;
+    r.n_sync = r.inner_steps / cfg.sync_every;
+    r.inner_learning_rate = innerLearningRate(nPrime, m, cfg.batch_law);
+    r.outer_learning_rate = outerLearningRate(nPrime, m);
+    r.weight_decay = 1 / r.inner_steps;
+
+    // Step 5: sync time and total communication.
+    r.payload_bits = syncPayloadBits(nPrime, m, cfg.bits);
+    r.sync_time_s = r.payload_bits / (cfg.bandwidth_gbps * 1e9) + cfg.latency_s;
+    r.min_bandwidth_gbps = minBandwidthGbps(r.payload_bits, r.n_sync, cfg);
+
+    // Step 6: GPUs needed to finish compute in the wall time left after comms.
+    let gpus, commH;
+    commH = commHoursSimple(r.n_sync, r.payload_bits, cfg);
+    gpus = gpusForDeadline(computeH, commH, cfg.deadline_h);
+    r.comm_hours = commH;
+    r.compute_utilisation = Math.max(0.0, 1 - commH / cfg.deadline_h);
+    r.feasible = gpus !== null;
+
+    // Step 7: network and egress.
+    r.network_cost = networkCost(cfg);
+    r.egress_bytes_per_site_per_sync = r.payload_bits / 8;
+    r.egress_bytes_per_site = r.egress_bytes_per_site_per_sync * r.n_sync;
+    r.egress_bytes_total = r.egress_bytes_per_site * m;
+    r.egress_cost = r.egress_bytes_total / 1e9 * cfg.egress_per_gb;
+
+    if (gpus !== null) {
+      r.gpus = gpus;
+      r.gpus_per_site = Math.ceil(gpus / m);
+      r.gpus_provisioned = m * r.gpus_per_site;
+      r.dist_gpu_hours = r.gpus_provisioned * cfg.deadline_h; // all M·⌈G/M⌉ GPUs are billed
+      const priceD = cfg.price_decentral === null ? cfg.price_central : cfg.price_decentral;
+      // Step 8: cost and breakeven discount.
+      r.dist_cost = r.dist_gpu_hours * priceD + r.network_cost + r.egress_cost;
+      r.breakeven_discount = breakevenDiscount(r.central_cost, r.dist_gpu_hours, cfg.price_central, r.network_cost + r.egress_cost);
+    }
+
+    r.warnings = scopeWarnings(cfg, nPrime);
+    if (cfg.penalty === "measured" && r.penalty_source === "fit") {
+      r.warnings.push({ code: "penalty-fit-fallback", message: `No measured DP and M=${m} losses at N=${g3(n)} ` +
+        "(only 35M–2.4B, and 4B/10B for M ≤ 4), so p_param uses the joint fit (Table 11) against the DP fit (Table 8)." });
+    }
+    if (p < 1) r.warnings.push({ code: "penalty-below-one", message: `p_param = ${p.toFixed(4)} < 1: the ${r.penalty_source} losses predict M=${m} reaches DP's loss with a SMALLER model.` });
+    if (!r.feasible) {
+      r.warnings.push({ code: "infeasible", message: `Communication alone (${Math.round(commH).toLocaleString("en-US")} h) exceeds the ${Math.round(cfg.deadline_h).toLocaleString("en-US")} h deadline.` });
+    }
+    return r;
+  }
+
+  function bandwidthGrid(lo = 1.0, hi = 1000.0, points = 61) {
+    const step = (hi / lo) ** (1 / (points - 1));
+    return Array.from({ length: points }, (_, i) => lo * step ** i);
+  }
+
+  // ---------------------------------------------- sawtooth in W1 (not used by evaluate)
+  // Only the link bill depends on W1 once the run is fixed: compute GPU-hours, n_sync and the payload
+  // do not. GPUs per site k = ⌈G/M⌉ with G = ⌈t_compute / (t_wall − t_comm(W1))⌉, so k ≤ k0 exactly when
+  // t_comm(W1) ≤ t_wall − t_compute/(M·k0), i.e. when W1 ≥ edge(k0) below. Within one step d* rises
+  // linearly with W1 (network cost), so every local minimum of d* is a step's left edge.
+  function stepEdge(r, cfg, k) {
+    const spareS = (cfg.deadline_h - r.dist_compute_gpu_hours / (cfg.sites * k)) * K.SECONDS_PER_HOUR - r.n_sync * cfg.latency_s;
+    if (spareS <= 0) return null;
+    return r.payload_bits * r.n_sync / spareS / 1e9;
+  }
+  // Smallest W1 at which evaluate() gives k GPUs per site (nudged past floating-point ties at the edge).
+  function exactEdge(cfg, r, k) {
+    let w = stepEdge(r, cfg, k);
+    if (w === null) return null;
+    for (let i = 0; i < 60; i++) {
+      const x = evaluate({ ...cfg, bandwidth_gbps: w });
+      if (x.feasible && x.gpus_per_site <= k) return { w, r: x };
+      w *= 1 + 1e-12 * 2 ** i;
+    }
+    return null;
+  }
+  // Step edges in [lo, hi], the bandwidth minimising d* there, and any other step edge within
+  // TIE_TOL of that minimum ("ties"). Edges are walked from the fewest GPUs per site upward and stop
+  // once no larger k can come within TIE_TOL of the best d*, using d* ≥ 1 − t_c / (M·k·t_wall)
+  // (network and egress only raise d*).
+  const TIE_TOL = 1e-4; // 0.01 percentage points
+  function sawtooth(cfg, lo = 1.0, hi = 1000.0) {
+    if (cfg.sites === DP) return null;
+    const rHi = evaluate({ ...cfg, bandwidth_gbps: hi });
+    if (!rHi.feasible) return null;
+    // Egress alone at least as large as the centralised bill: no bandwidth can break even, and d*
+    // (> 100%) would fall towards 100% only by billing ever more GPUs, so there is no useful minimum.
+    if (rHi.egress_cost >= rHi.central_cost) return null;
+    const floor = Math.max(lo, rHi.min_bandwidth_gbps * (1 + 1e-9), 0.01); // M = 1 has W_min = 0 (no payload)
+    const edges = [], cands = [{ w: hi, d: rHi.breakeven_discount, r: rHi }];
+    const rLo = evaluate({ ...cfg, bandwidth_gbps: floor });
+    if (rLo.feasible) cands.push({ w: floor, d: rLo.breakeven_discount, r: rLo });
+    let bestD = Math.min(...cands.map((c) => c.d));
+    for (let k = rHi.gpus_per_site, n = 0; n < 100000; k++, n++) {
+      const bound = 1 - rHi.central_gpu_hours / (cfg.sites * k * cfg.deadline_h);
+      if (bound >= bestD + TIE_TOL) break;
+      const e = exactEdge(cfg, rHi, k);
+      if (e === null || e.w < floor) break;
+      if (e.w > hi) continue;
+      edges.push(e.w);
+      cands.push({ w: e.w, d: e.r.breakeven_discount, r: e.r });
+      bestD = Math.min(bestD, e.r.breakeven_discount);
+    }
+    cands.sort((a, b) => a.d - b.d);
+    const best = cands[0];
+    const ties = cands.slice(1).filter((c) => c.d - best.d <= TIE_TOL && c.r.gpus_per_site !== best.r.gpus_per_site);
+    return { best, ties, edges: edges.reverse() };
+  }
+  const cheapestBandwidth = (cfg, lo, hi) => { const s = sawtooth(cfg, lo, hi); return s && s.best; };
+
+  // Fast sweep over W1 for charts and figure exports: everything that does not depend on W1 comes
+  // from one evaluate(); steps 6–8 reuse evaluate's own helpers. tests/test_js_parity.py checks
+  // that every field equals evaluate() at the same W1.
+  function bandwidthSweep(cfg, ws) {
+    if (cfg.sites === DP) return null;
+    const base = evaluate({ ...cfg, bandwidth_gbps: 100 });
+    const c0 = { ...DEFAULTS, ...cfg };
+    const priceD = c0.price_decentral === null ? c0.price_central : c0.price_decentral;
+    return ws.map((w) => {
+      const c = { ...c0, bandwidth_gbps: w };
+      const commH = commHoursSimple(base.n_sync, base.payload_bits, c);
+      const gpus = gpusForDeadline(base.dist_compute_gpu_hours, commH, c.deadline_h);
+      const net = networkCost(c);
+      if (gpus === null) return { w, feasible: false, gpus: null, gpus_per_site: null, gpus_provisioned: null,
+        dist_gpu_hours: null, network_cost: net, dist_cost: null, breakeven_discount: null };
+      const perSite = Math.ceil(gpus / c.sites), provisioned = c.sites * perSite, tDist = provisioned * c.deadline_h;
+      return { w, feasible: true, gpus, gpus_per_site: perSite, gpus_provisioned: provisioned, dist_gpu_hours: tDist,
+        network_cost: net, dist_cost: tDist * priceD + net + base.egress_cost,
+        breakeven_discount: breakevenDiscount(base.central_cost, tDist, c.price_central, net + base.egress_cost) };
+    });
+  }
+
+  return { K, DEFAULTS, WORKED_EXAMPLE, evaluate, bandwidthGrid, sawtooth, cheapestBandwidth, bandwidthSweep };
+})();
+globalThis.DilocoModel = DilocoModel;
+</script>
+
+<!-- ======================================================================== UI -->
+<script>
+(() => {
+  const { K, evaluate, bandwidthGrid, sawtooth, cheapestBandwidth, bandwidthSweep, WORKED_EXAMPLE, DEFAULTS } = DilocoModel;
+  const $ = (id) => document.getElementById(id);
+  const form = $("form");
+
+  // Form fields are shown in friendlier units than the model uses.
+  const N_FIXED = 10e9, DP_SITES = 0;
+  const UNIT = { latency_ms: [1e-3, "latency_s"] };
+  const NUMERIC = ["deadline_h", "mfu", "sync_every", "bandwidth_gbps", "latency_ms",
+    "net_price_per_mbps_month", "egress_per_gb", "price_central", "price_decentral"];
+  const SELECTS = ["sites"];
+
+  function setForm(cfg) {
+    for (const id of NUMERIC) {
+      const [scale, key] = UNIT[id] || [1, id];
+      const v = cfg[key];
+      $(id).value = v === null || v === undefined ? "" : +(v / scale).toPrecision(6);
+    }
+    for (const id of SELECTS) $(id).value = String(cfg[id]);
+    $("lambda").value = +(cfg.tokens / (K.CHINCHILLA_TOKENS_PER_PARAM * cfg.n_params)).toPrecision(6);
+    syncSliders();
+  }
+  function readForm() {
+    const cfg = { ...DEFAULTS };
+    for (const id of NUMERIC) {
+      const [scale, key] = UNIT[id] || [1, id];
+      const raw = $(id).value.trim();
+      cfg[key] = raw === "" ? (key === "price_decentral" ? null : DEFAULTS[key]) : parseFloat(raw) * scale;
+    }
+    cfg.sites = parseInt($("sites").value, 10);
+    cfg.sync_every = Math.max(1, Math.round(cfg.sync_every));
+    cfg.n_params = N_FIXED;
+    const lam = parseFloat($("lambda").value);
+    cfg.tokens = K.CHINCHILLA_TOKENS_PER_PARAM * (Number.isFinite(lam) && lam > 0 ? lam : 1) * N_FIXED;
+    return cfg;
+  }
+
+  // Range sliders mirror number inputs (log10 scale when data-log is set).
+  const sliders = [...form.querySelectorAll("input[type=range]")];
+  function syncSliders() {
+    for (const s of sliders) {
+      const v = parseFloat($(s.dataset.for).value);
+      if (Number.isFinite(v) && v > 0) s.value = "log" in s.dataset ? Math.log10(v) : v;
+    }
+  }
+  for (const s of sliders) {
+    s.addEventListener("input", () => {
+      const v = "log" in s.dataset ? 10 ** parseFloat(s.value) : parseFloat(s.value);
+      $(s.dataset.for).value = +v.toPrecision(3);
+      update();
+    });
+  }
+  form.addEventListener("input", (e) => { if (e.target.type !== "range") { syncSliders(); update(); } });
+  form.addEventListener("change", update);
+  $("example").addEventListener("click", () => { setForm(WORKED_EXAMPLE); update(); });
+  $("cheapest").addEventListener("click", () => {
+    const cfg = withCheapestBandwidth(readForm());
+    $("bandwidth_gbps").value = cfg.bandwidth_gbps; syncSliders(); update();
+  });
+  for (const b of form.querySelectorAll("[data-lambda]")) {
+    b.addEventListener("click", () => {
+      $("lambda").value = b.dataset.lambda;
+      syncSliders(); update();
+    });
+  }
+
+  const gpuSplit = (cfg, c) => `${cfg.sites} × ${c.r.gpus_per_site} GPUs`;
+  function roundUp01(w) { return Math.ceil(w * 10 - 1e-9) / 10; }
+  function withCheapestBandwidth(cfg) {
+    const best = cheapestBandwidth(cfg, 0.01, 1000);
+    return best ? { ...cfg, bandwidth_gbps: roundUp01(best.w) } : cfg;
+  }
+
+  // ------------------------------------------------------------- formatting
+  const fmt = (x, digits = 3) => {
+    if (x === null || x === undefined) return "—";
+    if (x === Infinity) return "∞";
+    const a = Math.abs(x);
+    const units = [[1e15, "P"], [1e12, "T"], [1e9, "B"], [1e6, "M"], [1e3, "k"]];
+    if (a >= 1e18) return x.toExponential(digits - 1).replace("e+", "e");
+    for (const [u, s] of units) if (a >= u) return +(x / u).toPrecision(digits) + s;
+    return a !== 0 && a < 1e-3 ? x.toExponential(digits - 1) : String(+x.toPrecision(digits));
+  };
+  const usd = (x) => x === null ? "—" : (x < 0 ? "−$" : "$") + fmt(Math.abs(x));
+  const pct = (x) => x === null ? "—" : (100 * x).toFixed(1) + "%";
+  const hrs = (x) => x === null ? "—" : fmt(x) + " h";
+  const si = (x, unit) => {
+    if (x === null) return "—";
+    for (const [u, s] of [[1e15, "P"], [1e12, "T"], [1e9, "G"], [1e6, "M"], [1e3, "k"]]) if (Math.abs(x) >= u) return `${+(x / u).toPrecision(3)} ${s}${unit}`;
+    return `${+x.toPrecision(3)} ${unit}`;
+  };
+  const bytes = (x) => si(x, "B");
+
+  // ----------------------------------------------------------------- render
+  const m = (tex) => `\\(${tex}\\)`;
+  const sv = (base, sub = "", sup = "") => `<tspan font-style="italic" font-family="Times New Roman, serif" font-size="13">${base}</tspan>` +
+    (sub ? `<tspan baseline-shift="sub" font-size="8">${sub}</tspan>` : "") + (sup ? `<tspan baseline-shift="super" font-size="8">${sup}</tspan>` : "");
+  const hv = (base, sub = "") => `<i>${base}</i>${sub ? `<sub>${sub}</sub>` : ""}`;
+  function tile(k, v, s = "") { return `<div class="card tile"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s}</div></div>`; }
+
+  function renderTiles(cfg, r) {
+    const dist = cfg.sites === 0;
+    const d = r.breakeven_discount;
+    $("tiles").innerHTML = [
+      tile("Centralised cost", usd(r.central_cost), `${fmt(r.central_gpu_hours, 4)} GPU-h on ${r.central_gpus} GPUs`),
+      dist ? tile("Decentralised", "—", `choose ${m("M \\ge 1")}`) :
+        tile("Decentralised cost", r.feasible ? usd(r.dist_cost) : "infeasible", r.feasible ? `${fmt(r.dist_gpu_hours)} GPU-h + ${usd(r.network_cost + r.egress_cost)} network` : "comms exceed deadline"),
+      dist ? "" : tile(`Breakeven discount ${m("d^*")}`, pct(d), d === null ? "" : d > 1 ? "no discount can break even" : d < 0 ? `cheaper even at ${m("P_c")}` : "The average cost per GPU-h for the decentralised run must be this much cheaper than for the centralised run"),
+      dist ? "" : tile("GPUs per site", r.gpus_per_site ?? "—", r.gpus ? `${r.gpus_provisioned} billed (${m(`G = ${r.gpus}`)})` : ""),
+      dist ? "" : tile("Minimum bandwidth", fmt(r.min_bandwidth_gbps) + " Gbit/s"),
+    ].join("");
+  }
+
+  const NOTES = {
+    "penalty-below-one": () => `At 10B, the paper measured slightly lower loss for DiLoCo with ${m("M = 1")} or 2 than for data-parallel training, so the decentralised run needs a slightly smaller model (${m("p_\\mathrm{param} < 1")}). This reflects the paper's measurements, not a calculator bug.`,
+    "penalty-fit-fallback": () => `${m("M = 8")} was only tested up to 2.4B parameters; the penalty at 10B uses the fitted scaling law, not a measured loss.`,
+  };
+  function renderNotes(r, cfg, saw) {
+    const items = r.warnings.filter((w) => w.code in NOTES).map((w) => NOTES[w.code]());
+    if (saw) for (const t of saw.ties) items.push(`Equally cheap: ${gpuSplit(cfg, t)} at ${roundUp01(t.w).toFixed(1)} Gbit/s ` +
+      `(${m("d^*")} = ${(100 * t.d).toFixed(4)}% vs ${(100 * saw.best.d).toFixed(4)}% for ${gpuSplit(cfg, saw.best)} at ${roundUp01(saw.best.w).toFixed(1)} Gbit/s).`);
+    $("notes").innerHTML = items.map((x) => `<li>${x}</li>`).join("");
+  }
+
+  function renderDetails(cfg, r) {
+    const rows = (title, items) => `<table><tr><td class="grp" colspan="2">${title}</td></tr>` +
+      items.map(([k, v, src]) => `<tr><td>${k}${src ? ` <span class="src">${src}</span>` : ""}</td><td>${v}</td></tr>`).join("") + "</table>";
+    const left = rows("Centralised (data-parallel)", [
+      [`FLOPs ${m("C = 6ND")}`, fmt(r.flops)], [`GPU-hours ${m("t_c")}`, fmt(r.central_gpu_hours)], [`GPUs ${m("G_c")}`, r.central_gpus],
+      [m("\\mathrm{Cost}_c"), usd(r.central_cost)],
+      [`Overtraining ${m("\\lambda = D/20N")}`, fmt(r.overtrain_multiplier) + "×"],
+      ["Loss, fitted", fmt(r.loss_dp_fit, 4), "T8"], ["Loss, measured", fmt(r.loss_dp_measured, 4), "T4"],
+    ]);
+    if (cfg.sites === 0) { $("details").innerHTML = left; return; }
+    const right = rows(`DiLoCo, ${m(`M = ${cfg.sites}`)}`, [
+      [m("p_\\mathrm{param} = N'/N"), r.penalty.toFixed(4)], [m("N' \\,/\\, D'"), `${fmt(r.n_prime)} / ${fmt(r.d_prime)}`],
+      ["Compute GPU-hours", fmt(r.dist_compute_gpu_hours)],
+      [`Training steps ${m("T")}`, fmt(r.inner_steps)], [`Communication steps ${m("n_\\mathrm{sync}")}`, fmt(r.n_sync)],
+      [m("t_\\mathrm{sync}"), r.sync_time_s.toPrecision(3) + " s"],
+      [m("t_\\mathrm{comm}"), hrs(r.comm_hours)],
+      [m("W_\\mathrm{min}"), fmt(r.min_bandwidth_gbps) + " Gbit/s"],
+      [`GPUs ${m("G \\to")} per site ${m("\\lceil G/M \\rceil")}`, r.gpus === null ? "—" : `${r.gpus} → ${r.gpus_per_site} (${r.gpus_provisioned} provisioned)`],
+      [`GPU-hours ${m("t_\\mathrm{dist}")}`, fmt(r.dist_gpu_hours)], ["Network cost", usd(r.network_cost)],
+      ["Egress per site per sync", bytes(r.egress_bytes_per_site_per_sync)], ["Egress total", bytes(r.egress_bytes_total)],
+      ["Egress cost", usd(r.egress_cost)], [m("\\mathrm{Cost}_d"), usd(r.dist_cost)], [`Breakeven ${m("d^*")}`, pct(r.breakeven_discount)],
+    ]);
+    $("details").innerHTML = left + right;
+  }
+
+  // ------------------------------------------------------------------ charts
+  const W = 520, H = 300, PAD = { l: 52, r: 14, t: 12, b: 36 };
+  const BW_GRID = bandwidthGrid(1, 1000, 2000);
+  const xScale = (w) => PAD.l + (Math.log10(w) / 3) * (W - PAD.l - PAD.r);
+  const xInv = (px) => 10 ** (3 * (px - PAD.l) / (W - PAD.l - PAD.r));
+
+  function linePath(points, x, y) {
+    let d = "", pen = false;
+    for (const [a, b] of points) {
+      if (b === null || !Number.isFinite(b)) { pen = false; continue; }
+      d += (pen ? "L" : "M") + x(a).toFixed(1) + "," + y(b).toFixed(1);
+      pen = true;
+    }
+    return d;
+  }
+
+  function drawChart(svg, { series, yLog, yMin, yMax, yFmt, yLabel, refs, current, tipLabel, markers = [] }) {
+    const y0 = PAD.t, y1 = H - PAD.b;
+    const tf = yLog ? Math.log10 : (v) => v;
+    const yScale = (v) => y1 - (tf(Math.min(Math.max(v, yMin), yMax)) - tf(yMin)) / (tf(yMax) - tf(yMin)) * (y1 - y0);
+    let g = "";
+    const yTicks = [];
+    if (yLog) for (let e = Math.ceil(Math.log10(yMin)); e <= Math.floor(Math.log10(yMax)); e++) yTicks.push(10 ** e);
+    else { const step = niceStep((yMax - yMin) / 5); for (let v = Math.ceil(yMin / step) * step; v <= yMax + 1e-9; v += step) yTicks.push(v); }
+    for (const v of yTicks) g += `<line x1="${PAD.l}" x2="${W - PAD.r}" y1="${yScale(v)}" y2="${yScale(v)}" stroke="var(--grid)"/><text x="${PAD.l - 6}" y="${yScale(v) + 4}" text-anchor="end">${yFmt(v)}</text>`;
+    for (const w of [1, 10, 100, 1000]) g += `<line x1="${xScale(w)}" x2="${xScale(w)}" y1="${y0}" y2="${y1}" stroke="var(--grid)"/><text x="${xScale(w)}" y="${y1 + 16}" text-anchor="middle">${w.toLocaleString("en-US")}</text>`;
+    g += `<line x1="${PAD.l}" x2="${W - PAD.r}" y1="${y1}" y2="${y1}" stroke="var(--axis)"/>`;
+    g += `<text x="${(PAD.l + W - PAD.r) / 2}" y="${H - 4}" text-anchor="middle">${sv("W", "1")} (Gbit/s, log scale)</text>`;
+    g += `<text transform="translate(12 ${(y0 + y1) / 2}) rotate(-90)" text-anchor="middle">${yLabel}</text>`;
+    for (const ref of refs) {
+      if (ref.y !== undefined && ref.y >= yMin && ref.y <= yMax) g += `<line x1="${PAD.l}" x2="${W - PAD.r}" y1="${yScale(ref.y)}" y2="${yScale(ref.y)}" stroke="var(--muted)" stroke-dasharray="5 4" stroke-width="1.5"/><text x="${W - PAD.r - 4}" y="${yScale(ref.y) - 5}" text-anchor="end">${ref.label}</text>`;
+      if (ref.x !== undefined && ref.x >= 1 && ref.x <= 1000) g += `<line x1="${xScale(ref.x)}" x2="${xScale(ref.x)}" y1="${y0}" y2="${y1}" stroke="var(--muted)" stroke-dasharray="2 3"/><text x="${xScale(ref.x) + 4}" y="${y0 + 10}">${ref.label}</text>`;
+    }
+    series.forEach((s, i) => { g += `<path d="${linePath(s.points, xScale, yScale)}" fill="none" stroke="var(--series-${i + 1})" stroke-width="2" stroke-linejoin="round"/>`; });
+    if (current && current.y !== null && current.x >= 1 && current.x <= 1000) g += `<circle cx="${xScale(current.x)}" cy="${yScale(current.y)}" r="4.5" fill="var(--series-1)" stroke="var(--surface)" stroke-width="2"/>`;
+    // Minimum markers: a dot on each, labels stacked under the lowest one.
+    const shown = markers.filter((mk) => mk.x >= 1 && mk.x <= 1000);
+    shown.forEach((mk, i) => {
+      g += `<circle cx="${xScale(mk.x)}" cy="${yScale(mk.y)}" r="3.5" fill="var(--ink)" stroke="var(--surface)" stroke-width="2"/>`;
+      const lx = xScale(shown[0].x), ly = yScale(shown[0].y) + 18 + 13 * i;
+      const anchor = lx > W - PAD.r - 110 ? "end" : lx < PAD.l + 110 ? "start" : "middle";
+      g += `<text x="${lx}" y="${ly}" text-anchor="${anchor}" style="fill: var(--ink-2)">${mk.label}</text>`;
+    });
+    g += `<line class="xh" y1="${y0}" y2="${y1}" stroke="var(--muted)" visibility="hidden"/><circle class="xh-dot" r="4" fill="var(--series-1)" stroke="var(--surface)" stroke-width="2" visibility="hidden"/>`;
+    g += `<rect x="${PAD.l}" y="${y0}" width="${W - PAD.l - PAD.r}" height="${y1 - y0}" fill="transparent"/>`;
+    svg.innerHTML = g;
+
+    const xh = svg.querySelector(".xh"), dot = svg.querySelector(".xh-dot"), tip = $("tip");
+    svg.onpointermove = (e) => {
+      const pt = svg.getBoundingClientRect();
+      const px = (e.clientX - pt.left) / pt.width * W;
+      if (px < PAD.l || px > W - PAD.r) { svg.onpointerleave(); return; }
+      const w = xInv(px);
+      const pts = series[0].points;
+      let a = 0, b = pts.length - 1; // binary search on the sorted x values
+      while (b - a > 1) { const mid = (a + b) >> 1; if (pts[mid][0] < w) a = mid; else b = mid; }
+      const [bw, v] = Math.abs(Math.log(pts[a][0] / w)) <= Math.abs(Math.log(pts[b][0] / w)) ? pts[a] : pts[b];
+      xh.setAttribute("x1", xScale(bw)); xh.setAttribute("x2", xScale(bw)); xh.setAttribute("visibility", "visible");
+      if (v !== null && Number.isFinite(v)) { dot.setAttribute("cx", xScale(bw)); dot.setAttribute("cy", yScale(v)); dot.setAttribute("visibility", "visible"); }
+      else dot.setAttribute("visibility", "hidden");
+      tip.innerHTML = `${fmt(bw)} Gbit/s<br>${tipLabel}: <b>${v === null ? "infeasible" : series[0].fmt(v)}</b>`;
+      tip.style.display = "block";
+      tip.style.left = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8) + "px";
+      tip.style.top = e.clientY + 14 + "px";
+    };
+    svg.onpointerleave = () => { xh.setAttribute("visibility", "hidden"); dot.setAttribute("visibility", "hidden"); tip.style.display = "none"; };
+  }
+  function niceStep(raw) { const p = 10 ** Math.floor(Math.log10(raw)); return [1, 2, 5, 10].map((m) => m * p).find((s) => s >= raw); }
+
+  function renderCharts(cfg, r, saw) {
+    if (cfg.sites === 0) {
+      for (const id of ["chart1", "chart2"]) $(id).innerHTML = `<text x="260" y="150" text-anchor="middle">Choose ${sv("M")} ≥ 1 to see the decentralised curves</text>`;
+      $("chartTable").innerHTML = ""; return;
+    }
+    const xs = [...BW_GRID];
+    if (saw) for (const e of saw.edges) if (e >= 1) xs.push(e, e * (1 - 1e-9)); // resolve each vertical drop
+    xs.sort((a, b) => a - b);
+    const rs = bandwidthSweep(cfg, xs); // one evaluate(), then cheap per-point steps 6–8
+    const hours = rs.map((x, i) => [xs[i], x.dist_gpu_hours]);
+    const disc = rs.map((x, i) => [xs[i], x.breakeven_discount === null ? null : 100 * x.breakeven_discount]);
+    const finiteH = hours.map((p) => p[1]).filter((v) => v !== null);
+    const lo = Math.min(r.central_gpu_hours, ...finiteH);
+    drawChart($("chart1"), {
+      series: [{ points: hours, fmt: (v) => fmt(v) + " GPU-h" }], yLog: true,
+      yMin: 10 ** Math.floor(Math.log10(lo * 0.9)), yMax: 10 ** (Math.floor(Math.log10(lo * 0.9)) + 2),
+      yFmt: fmt, yLabel: "GPU-hours", tipLabel: hv("t", "dist"),
+      refs: [{ y: r.central_gpu_hours, label: `centralised ${sv("t", "c")}` }, { x: r.min_bandwidth_gbps, label: sv("W", "min") }],
+      current: { x: cfg.bandwidth_gbps, y: r.dist_gpu_hours },
+    });
+    const finiteD = disc.map((p) => p[1]).filter((v) => v !== null);
+    const dMin = Math.min(0, ...finiteD), dMax = Math.max(100, ...finiteD);
+    drawChart($("chart2"), {
+      series: [{ points: disc, fmt: (v) => v.toFixed(1) + "%" }], yLog: false,
+      yMin: Math.max(-50, Math.floor(dMin / 10) * 10), yMax: Math.min(200, Math.ceil(dMax / 10) * 10),
+      yFmt: (v) => v + "%", yLabel: `breakeven discount ${sv("d", "", "*")}`, tipLabel: `${hv("d")}*`,
+      refs: [{ y: 0, label: "" }, { y: 100, label: "100%: free GPUs still lose" }],
+      current: { x: cfg.bandwidth_gbps, y: r.breakeven_discount === null ? null : 100 * r.breakeven_discount },
+      markers: saw ? [saw.best, ...saw.ties].map((c, i) => ({ x: c.w, y: 100 * c.d,
+        label: `${i ? "equally cheap" : `min ${sv("d", "", "*")} = ${pct(c.d)}`}: ${gpuSplit(cfg, c)} at ${roundUp01(c.w).toFixed(1)} Gbit/s` })) : [],
+    });
+    $("chartTable").innerHTML = `<table><tr><td><b>${m("W_1")} (Gbit/s)</b></td><td><b>${m("t_\\mathrm{dist}")} (GPU-h)</b></td><td><b>${m("d^*")}</b></td></tr>` +
+      [10, 25, 50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 1000].map((w) => { const x = evaluate({ ...cfg, bandwidth_gbps: w });
+        return `<tr><td>${fmt(w)}</td><td>${fmt(x.dist_gpu_hours)}</td><td>${pct(x.breakeven_discount)}</td></tr>`; }).join("") + "</table>";
+  }
+
+  const DYNAMIC = ["tiles", "notes", "details", "chartTable", "tokensOut"];
+  let typesetQueued = false, typesetChain = Promise.resolve();
+  function typeset() {
+    if (typesetQueued || !window.MathJax || !MathJax.typesetPromise) return; // before load, MathJax's startup pass covers the page
+    typesetQueued = true;
+    requestAnimationFrame(() => {
+      typesetQueued = false;
+      const els = DYNAMIC.map($);
+      typesetChain = typesetChain.then(() => { MathJax.typesetClear(els); return MathJax.typesetPromise(els); }).catch(() => {});
+    });
+  }
+
+  function update() {
+    const cfg = readForm();
+    $("tokensOut").innerHTML = `${m(`D = ${fmt(cfg.tokens).replace(/([A-Za-z]+)$/, "\\,\\mathrm{$1}")}`)} tokens.`;
+    let r;
+    try { r = evaluate(cfg); $("error").innerHTML = ""; }
+    catch (e) {
+      $("error").innerHTML = `<p class="err">${e.message}</p>`;
+      for (const id of ["tiles", "notes", "details", "chart1", "chart2", "chartTable"]) $(id).innerHTML = "";
+      return;
+    }
+    const saw = cfg.sites === DP_SITES ? null : sawtooth(cfg, 0.01, 1000); // same range as "Find cheapest W₁"
+    renderTiles(cfg, r); renderNotes(r, cfg, saw); renderDetails(cfg, r); renderCharts(cfg, r, saw);
+    $("cheapest").disabled = saw === null;
+    typeset();
+  }
+
+  setForm(WORKED_EXAMPLE);
+  update();
+})();
+</script>
+</body>
+</html>
