@@ -294,7 +294,7 @@ A\, N'^{\,\alpha} M^{\beta} &amp;= L_0(N) \qquad \big|\ \div\ A\, N^{\alpha} M^{
 \left( \frac{N'}{N} \right)^{\alpha} &amp;= \frac{L_0(N)}{L_M(N)} \\
 N' &amp;= N \left( \frac{L_0(N)}{L_M(N)} \right)^{1/\alpha}
 \end{aligned}\]</div>
-</li><li id="fn-8b" data-n="8b"><p>In the worked example, we take the actual measured loss values for a 10B parameter model trained using data-parallel training and DiLoCo on 4 sites with joint-fit hyperparameters (<a class="cite" href="#ref-charles2025">Charles et al., 2025</a>, Table 4):</p>
+</li><li id="fn-8b" data-n="8b"><p>In the worked example, we take the actual measured loss values for a 10B parameter model trained using data-parallel training and DiLoCo on 4 sites with joint-fit hyperparameters (<a class="cite" href="#ref-charles2025">Charles et al., 2025</a>, Table 6):</p>
 <div class="meq">\[p_{\text{param}} = \left( \tfrac{2.090}{2.096} \right)^{1/(-0.0985)} \approx 1.030\]</div>
 </li><li id="fn-9" data-n="9"><p>Within each site, the inner steps synchronise gradients as in centralised training, which is already reflected in the 40% MFU, which we use when calculating the compute time in both runs. We assume each site reaches the same MFU as the colocated cluster when performing the inner steps of DiLoCo.</p>
 </li><li id="fn-10" data-n="10"><p><a class="cite" href="#ref-charles2025">Charles et al.</a> (2025, Appendix B.2) give the time for each sync between data centers as:</p>
@@ -325,7 +325,7 @@ t_{\text{decentralised}} &amp;= t_{\text{centralised}} \times p_{\text{param}}^2
 <div class="meq">\[t_{\text{dist}} \times P_d + C_{\text{net}} = t_{\text{centralised}} \times P_c\]</div>
 <p>so the breakeven point is reached when the discount \(d\) = 1 − \(P_{d}\) / \(P_{c}\) is:</p>
 <div class="meq">\[d = 1 - \frac{t_{\text{centralised}}}{t_{\text{dist}}} + \frac{C_{\text{net}}}{P_c \times t_{\text{dist}}}\]</div>
-</li><li id="fn-19" data-n="19"><p>With egress fees, the data transfer becomes a significant cost: each site sends about 31 GB per outer sync, which comes out to about 2.9 PB over the run, so the four sites together transfer almost 12 PB. Even at $0.05 per GB, the lowest hyperscaler rate in the same comparison (<a href="https://www.spheron.network/blog/gpu-cloud-egress-data-transfer-costs-ai-workloads-2026/" target="_blank" rel="noopener noreferrer">Spheron, 2026</a>), this would add roughly $580,000, about 1.5 times the cost of the compute itself.</p>
+</li><li id="fn-19" data-n="19"><p>With egress fees, the data transfer becomes a significant cost: each site sends about 31 GB per outer sync, which comes out to about 2.9 PB over the run, so the four sites together transfer almost 12 PB. Even at $0.05 per GB, the lowest hyperscaler rate in the same comparison (<a href="https://www.spheron.network/blog/gpu-cloud-egress-data-transfer-costs-ai-workloads-2026/" target="_blank" rel="noopener noreferrer">Spheron, 2026</a>), this would add roughly $580,000, a lot more than the cost of the compute itself.</p>
 </li></ol>
 <h2 id="references">References</h2><ol class="refs">
 <li id="ref-charles2025">Zachary Charles, Gabriel Teston, Lucio Dery, John Rush, Nova Fallen, Zachary Garrett, Arthur D. Szlam, and Arthur Douillard. Communication-efficient language model training scales reliably and robustly: Scaling laws for DiLoCo. In <i>Advances in Neural Information Processing Systems</i>, volume 38, 2025. <a href="https://doi.org/10.52202/085713-3559" target="_blank" rel="noopener noreferrer">doi:10.52202/085713-3559</a>.</li>

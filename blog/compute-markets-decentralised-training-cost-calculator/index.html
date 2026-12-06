@@ -658,7 +658,7 @@ globalThis.DilocoModel = DilocoModel;
       [`Training compute ${m("C = 6ND")}`, fmt(r.flops) + " FLOP"], [`GPU-hours ${m("t_c")}`, fmt(r.central_gpu_hours)], [`GPUs ${m("G_c")}`, r.central_gpus],
       [m("\\mathrm{Cost}_c"), usd(r.central_cost)],
       [`Overtraining ${m("\\lambda = D/20N")}`, fmt(r.overtrain_multiplier) + "×"],
-      ["Loss, fitted", fmt(r.loss_dp_fit, 4), "T8"], ["Loss, measured", fmt(r.loss_dp_measured, 4), "T4"],
+      ["Loss, fitted", fmt(r.loss_dp_fit, 4), "T8"], ["Loss, measured", fmt(r.loss_dp_measured, 4), "T6"],
     ]);
     if (cfg.sites === 0) { $("details").innerHTML = left; return; }
     const right = rows(`DiLoCo, ${m(`M = ${cfg.sites}`)}`, [
