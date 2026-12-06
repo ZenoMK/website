@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Can compute markets lower GPU expenses via decentralised training?</title>
+<meta name="description" content="Could buying fragmented GPU capacity on a compute market and training with DiLoCo beat a centralised run? A breakeven analysis for a 10B-parameter model.">
+<script>
+window.MathJax = { tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]] }, chtml: { displayOverflow: "overflow" } };
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-chtml.js" defer></script>
+<style>
+  :root{
+    --paper:#EDEEEA; --ink:#1A2430; --text:#26303C; --muted:#68717C; --faint:#8D959D;
+    --rule:#C8CCC5; --rule-hard:#A6ABA3; --band:#DFE2DC;
+    --train:#2F5D7C; --train-pale:#B7CAD8; --infer:#C08A2E; --infer-pale:#E4D3B2;
+    --over:#A33B2A;
+    --serif:"Iowan Old Style", Georgia, "Times New Roman", serif;
+    --sans:"Helvetica Neue", Helvetica, Arial, sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{background:var(--paper); margin:0; color:var(--text); font-family:var(--serif);
+    -webkit-font-smoothing:antialiased;}
+  .wrap{max-width:1020px; margin:0 auto; padding:56px 24px 96px;}
+  .col{max-width:640px; margin:0 auto;}
+  h1{font-size:33px; line-height:1.2; font-weight:600; letter-spacing:-.012em;
+    color:var(--ink); margin:0 0 24px; max-width:16em;}
+  h2{font-size:21px; font-weight:600; line-height:1.32; color:var(--ink); margin:46px 0 12px;}
+  h3{font-family:var(--sans); font-size:12.5px; font-weight:700; color:var(--ink);
+    margin:32px 0 10px;}
+  p{font-size:17px; line-height:1.62; margin:0 0 17px;}
+  i{color:#33405a;}
+  a{color:var(--train); text-decoration:none; border-bottom:1px solid rgba(47,93,124,.32);}
+  a:hover{border-bottom-color:var(--train);}
+
+  .topnav{font-family:var(--sans); font-size:13px; margin:0 0 30px; display:flex; gap:16px;}
+  .subscribe{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px 24px;
+    margin:40px 0 8px; padding:16px 0; border-top:1px solid var(--rule-hard); border-bottom:1px solid var(--rule);
+    font-family:var(--sans);}
+  .subscribe p{margin:0; font-size:13px; line-height:1.5; color:var(--muted);}
+  .subscribe p b{display:block; color:var(--ink); font-weight:700;}
+  .subscribe a.btn{display:inline-block; font-size:13px; font-weight:600; color:#fff; background:var(--ink);
+    border:0; padding:9px 16px; white-space:nowrap;}
+  .subscribe a.btn:hover{background:var(--train);}
+  .pubdate{font-family:var(--sans); font-size:11.5px; color:var(--muted);
+    margin:-14px 0 22px; letter-spacing:.01em;}
+  .disclaimer{font-family:var(--sans); font-size:11px; line-height:1.55; color:var(--muted);
+    margin:0 0 24px; padding-left:11px; border-left:1px solid var(--rule-hard); max-width:46em;}
+  .summary{border-top:1px solid var(--rule-hard); border-bottom:1px solid var(--rule);
+    padding:15px 0 4px; margin:0 0 32px;}
+  .summary-label{font-style:italic; font-size:15px; color:var(--muted); margin:0 0 9px;}
+  .summary ul{margin:0 0 12px; padding-left:19px;}
+  .summary li{font-size:16px; line-height:1.5; color:var(--text); margin-bottom:7px;}
+
+  .fnref{font-size:9.5px; line-height:0; vertical-align:super; margin-left:1px;
+    font-family:var(--sans); font-weight:600;}
+  .fnref a{color:var(--train); border-bottom:0;}
+  .notes{margin:0 0 8px; padding-left:27px; list-style:none; counter-reset:fn;}
+  .notes li{font-family:var(--sans); font-size:12px; line-height:1.6; color:var(--muted);
+    margin:0 0 15px; position:relative;}
+  .notes li::before{counter-increment:fn; content:counter(fn) ".";
+    position:absolute; left:-27px; top:0; width:22px; text-align:right;
+    color:var(--faint); font-weight:600; font-variant-numeric:tabular-nums;}
+  .notes p{font-size:12px; line-height:1.6; color:var(--muted); margin:0 0 8px;}
+  .notes p b{color:var(--text); font-weight:600;}
+  .notes li > *:last-child{margin-bottom:0;}
+  .eq{font-family:var(--serif); font-size:13.5px; color:var(--text);
+    margin:2px 0 11px; padding-left:2px;}
+  .eq .ln{margin:0 0 9px; line-height:1.35;}
+  .eq .v{font-style:italic;}
+  .eq .op{font-style:normal; color:var(--muted); padding:0 3px;}
+  .eq .u{font-style:normal; font-size:11.5px; color:var(--muted); padding-left:7px;}
+  .eq sub{font-size:.7em; font-style:normal; line-height:0;}
+  .eq sup{font-size:.7em; line-height:0;}
+  .frac{display:inline-block; vertical-align:-0.52em; text-align:center; padding:0 3px;}
+  .frac .n{display:block; padding:0 5px 1px; line-height:1.25;}
+  .frac .d{display:block; padding:1px 5px 0; border-top:1px solid var(--text); line-height:1.25;}
+
+  /* figures: statistical-annex framing, flat encoded fills */
+  .fig{font-family:var(--sans); background:none; border:0; border-radius:0; box-shadow:none;
+    border-top:1px solid var(--rule-hard); margin:32px 0 36px; padding:13px 0 0;
+    width:960px; max-width:calc(100vw - 48px);
+    margin-left:50%; transform:translateX(-50%);}
+  .fig-top{display:flex; align-items:baseline; gap:16px; margin:0 0 5px;}
+  .fig-title{font-size:12.5px; font-weight:700; color:var(--ink); margin:0; line-height:1.4;}
+  .fignum{color:var(--muted); font-weight:600; margin-right:8px;}
+  .fig-cap{font-size:11.5px; line-height:1.52; color:var(--muted); margin:0 0 17px;}
+  .fig-src{font-size:10.5px; line-height:1.5; color:var(--faint); margin:0;
+    padding-top:10px; border-top:1px solid var(--rule);}
+  .fkey{display:flex; flex-wrap:wrap; gap:9px 30px; margin-top:16px;
+    font-size:10.5px; color:var(--muted); align-items:center;}
+  .fkey i{display:inline-block; width:9px; height:9px; margin-right:6px; vertical-align:0;}
+
+  .tabwrap{overflow-x:auto;}
+  .dtab{width:100%; border-collapse:collapse; font-family:var(--sans); font-size:11.5px;
+    font-variant-numeric:tabular-nums;}
+  .dtab th{text-align:left; font-weight:600; color:var(--muted); font-size:10.5px;
+    line-height:1.35; padding:0 12px 7px 0; border-bottom:1px solid var(--rule-hard);
+    vertical-align:bottom;}
+  .dtab td{padding:10px 12px 10px 0; border-bottom:1px solid var(--rule);
+    color:var(--text); vertical-align:middle;}
+  .dtab tbody tr:last-child td{border-bottom:1px solid var(--rule-hard);}
+  .dtab .r{text-align:right; padding-right:0;}
+  .dtab .c{text-align:center;}
+  .dtab th.c{text-align:center;}
+  .dtab th.pair{text-align:center;}
+  .dtab .v{font-weight:700; color:var(--ink);}
+  .dtab .mix b{display:block; font-weight:700; color:var(--ink); font-size:12px;}
+  .dtab .mix span{color:var(--muted);}
+  .dtab .barcell{width:118px; min-width:100px; padding-right:14px;}
+  .tbar{position:relative; display:block; height:11px; background:none;
+    border:1px solid var(--rule-hard);}
+  .tbar .f{position:absolute; left:0; top:1px; bottom:1px; background:var(--infer);}
+
+  :focus-visible{outline:2px solid var(--train); outline-offset:2px;}
+  @media (max-width:560px){
+    h1{font-size:27px;}
+    .fig-top{flex-wrap:wrap;}
+  }
+
+  /* narrow screens: stack each row so nothing is clipped */
+  @media screen and (max-width:640px){
+    .fig{width:auto; max-width:none; margin-left:0; transform:none;}
+    .frow2{display:grid; grid-template-columns:1fr auto; gap:4px 10px; margin:0 0 14px;}
+    .frow2 .c1{grid-column:1; flex:none; font-size:11.5px;}
+    .frow2 .c2{grid-column:2; flex:none;}
+    .frow2 .ftk{grid-column:1 / -1; flex:none; min-width:0; height:15px;}
+    .frow2 .c4{grid-column:1 / -1; flex:none; font-size:10.5px;}
+    .fleet-h span{display:block; margin:3px 0 0;}
+    .fkey{gap:6px 16px; font-size:10px;}
+    .dtab{font-size:10.5px;}
+    .dtab td{padding:8px 8px 8px 0;}
+    .dtab th{padding:0 8px 6px 0;}
+    .dtab .barcell{width:76px; min-width:64px; padding-right:8px;}
+    .dtab .mix b{font-size:11px;}
+    .notes{padding-left:22px;}
+    .notes li::before{left:-22px; width:17px;}
+    .eq{font-size:12px;}
+  }
+
+  /* Figure 1: both fleets, static, two budget categories only */
+  .fleet{margin:0 0 20px;}
+  .fleet-h{font-size:11.5px; font-weight:700; color:var(--ink); margin:0 0 8px;
+    padding-bottom:5px; border-bottom:1px solid var(--rule);}
+  .fleet-h span{font-weight:400; color:var(--muted); margin-left:8px;
+    font-variant-numeric:tabular-nums;}
+  .frow2{display:flex; align-items:center; gap:10px; margin:0 0 6px; font-size:10.5px;}
+  .frow2 .c1{flex:0 0 150px; color:var(--text); line-height:1.3;}
+  .frow2 .c2{flex:0 0 38px; text-align:right; font-weight:700; color:var(--ink);
+    font-variant-numeric:tabular-nums;}
+  .frow2 .ftk{flex:1 1 auto; position:relative; height:17px; min-width:120px;}
+  .frow2 .c4{flex:0 0 130px; color:var(--muted); font-variant-numeric:tabular-nums;
+    line-height:1.3;}
+  .frow2 .c4.over{color:var(--over); font-weight:600;}
+  .bbox{position:absolute; left:0; top:0; bottom:0; width:50%;
+    border:1px solid var(--rule-hard); background:none;}
+  .fkey i.box{background:none; border:1px solid var(--rule-hard); width:26px; height:10px;}
+  .fr{position:absolute; top:3px; bottom:3px; background:var(--ink);}
+  .rd{position:absolute; top:3px; bottom:3px; background:var(--train);}
+
+  /* PDF / print */
+  @page{ size:A4; margin:19mm 16mm 20mm; }
+  @media print{
+    .topnav, .subscribe{display:none;}
+    *{-webkit-print-color-adjust:exact; print-color-adjust:exact;}
+    body{background:#fff; font-size:10.5pt; line-height:1.5;}
+    .wrap{max-width:none; padding:0;}
+    .col{max-width:none;}
+    h1{font-size:21pt; margin-bottom:14pt;}
+    h2{font-size:14pt; margin:20pt 0 7pt;}
+    h3{font-size:10pt; margin:14pt 0 6pt;}
+    p{font-size:10.5pt; margin-bottom:9pt;}
+    .summary li{font-size:10pt;}
+    .disclaimer{font-size:8.5pt;}
+    .pubdate{font-size:9pt; margin:-8pt 0 12pt;}
+    a{color:var(--text); border-bottom:0; text-decoration:underline;}
+    .notes li, .notes p{font-size:8.5pt;}
+    .notes li{margin-bottom:7pt;}
+    #notes{break-before:auto;}
+    .notes li{break-inside:avoid;}
+    .fig{margin:14pt 0 16pt; width:100%; max-width:none; margin-left:0; transform:none;}
+    .frow2{display:flex;}
+    .frow2 .c1{flex:0 0 150px;} .frow2 .c2{flex:0 0 38px;}
+    .frow2 .ftk{flex:1 1 auto; height:17px;} .frow2 .c4{flex:0 0 130px;}
+    .fig-cap{font-size:8.5pt;}
+    .fig-src{font-size:8pt;}
+    .dtab{font-size:8.5pt;}
+    .dtab th{font-size:8pt;}
+    .fkey{font-size:8pt;}
+    .fig, .fleet, .frow2, .summary, tr, .dtab{break-inside:avoid;}
+    h1, h2, h3, .fleet-h, .fig-top{break-after:avoid;}
+    .fig-src{break-before:avoid;}
+  }
+
+</style>
+<style>
+  /* additions for this post: MathJax equations, image figures, glossary, bracketed note links */
+  .fnlink{font-family:var(--sans); font-size:.82em; font-weight:600; border-bottom:0;}
+  .notes li[data-n]::before{content:attr(data-n) "."; counter-increment:none;}
+  .notes{padding-left:30px;}
+  .notes li::before{left:-30px; width:25px;}
+  .col > ul{padding-left:20px; margin:0 0 17px;}
+  .col > ul li{font-size:17px; line-height:1.62; margin-bottom:8px;}
+  .meq{overflow-x:auto; overflow-y:hidden; margin:6px 0 18px; font-size:15px; color:var(--text);}
+  .notes .meq{font-size:12.5px; margin:4px 0 10px;}
+  mjx-container{color:var(--text);}
+  p mjx-container[jax="CHTML"]{font-size:96%;}
+  .figimg{margin:30px 0 34px; width:860px; max-width:calc(100vw - 48px); margin-left:50%; transform:translateX(-50%);}
+  .figimg img{display:block; width:100%; height:auto;}
+  .gloss{margin:6px 0 12px;}
+  .gloss .dtab td{padding:6px 10px 6px 0; vertical-align:top;}
+  .gloss .dtab th{font-size:10.5px;}
+  @media screen and (max-width:640px){ .figimg{width:auto; max-width:none; margin-left:0; transform:none;} }
+</style>
+</head>
+<body>
+<div class="wrap"><div class="col">
+
+  <nav class="topnav" aria-label="Main navigation"><a href="/" target="_self">Home</a><a href="https://zenokujawa.substack.com" target="_blank" rel="noopener noreferrer">Subscribe</a></nav>
+
+  <h1>Can compute markets lower GPU expenses via decentralised training?</h1>
+  <p class="pubdate">6 December 2026</p>
+  <p class="disclaimer">This blog post is published in my personal capacity. The information and views set out in this post are mine and do not necessarily reflect the official opinion of the European Commission.</p>
+
+<p>I've been fascinated by compute markets lately. In short, compute markets are exchanges where compute (measured in GPU-hours) can be traded between compute providers and compute consumers either in terms of actual GPU-hours or in the form of futures. The latter is particularly relevant to anyone wanting to de-risk their exposure to a change in price, just as in any other commodities market. There are a few reasons why compute is bound to trade differently from other commodities which I won't go into here, but a good explainer can be found <a href="https://aishwaryamahesh.substack.com/p/the-futures-of-compute">here</a>.</p>
+<p>To me, compute markets are the obvious conclusion of treating the maturation of AI as an industrial buildout with compute as its principal input. As capacity is fragmented, I have been wondering how they interact with decentralised training to allocate fragmented compute most efficiently. Specifically, could you lower the overall cost of a training run compared to a standard centralised training run by buying fragmented compute capacity off a compute market?</p>
+<p>Below, I show that "buying the cheapest run" using decentralised training would break even at just a 21.5% discount on overall compute cost compared to buying centralised compute, assuming we have fast connections and (as is currently common with neoclouds) free data egress.</p>
+<h2>How could "buying the cheapest run" work?</h2>
+<p>After deciding on the parameters of the run (model size \(N\), training set size \(D\) [<a class="fnlink" href="#fn-1">1</a>], etc.), we can estimate the number of GPU-hours needed for the training run in a centralised training scenario. To determine the cost savings of a decentralised run, we can then decide on the maximum number of distinct training locations [<a class="fnlink" href="#fn-2">2</a>] and determine the overhead in GPU-hours needed to train using a decentralised method. Using the compute market data then allows for a cost comparison between the total cost of compute for the centralised and decentralised training (for which we also account for bandwidth, but more on that below). We now show how this breakeven analysis can be done using cost models for both types of runs.</p>
+<h3>The cost of the centralised run</h3>
+<p>For a model with \(N\) parameters trained on \(D\) tokens, training needs 6 × \(N\) × \(D\) FLOP [<a class="fnlink" href="#fn-4">4</a>]. We can then compute the total number of GPU-hours \(t_{\text{centralised}}\) by dividing the number of FLOP by the FLOP/h of the GPU (an H100 in our case [<a class="fnlink" href="#fn-5">5</a>]) and the model FLOP utilisation (MFU) [<a class="fnlink" href="#fn-6">6</a>] to account for the fact that optimal GPU utilisation is not reached in training:</p>
+<div class="meq">\[t_{\text{centralised}} = \frac{6 N D}{Q \times \text{MFU}}, \qquad Q = 989 \times 10^{12}\ \text{FLOP/s} \times 3600\ \text{s/h} \approx 3.56 \times 10^{18}\ \text{FLOP/h} \quad \text{(H100 SXM, dense BF16)}\]</div>
+<p>To find the number of GPUs we need to rent, we then divide the total number of GPU-hours by the deadline in wall-hours [<a class="fnlink" href="#fn-6a">6a</a>] \(t_{\text{wall}}\) we want our run to take.</p>
+<div class="meq">\[G = \frac{t_{\text{centralised}}}{t_{\text{wall}}}\]</div>
+<p>Putting these numbers together, we get the "price to beat" by multiplying our total GPU-hours by the lowest price for a cluster of this size on the compute market.</p>
+<h3>Calculating the compute demand of the distributed run</h3>
+<p>To use a decentralised method to train a model of the same quality as the one we get from our centralised run, we need more compute than the centralised run for two reasons: Decentralised training tends to incur a performance penalty which we can compensate with a larger model (we thus call this the parameter penalty \(p_{\text{param}}\)) and decentralised training takes more time due to the time \(t_{\text{comm}}\) required for communication between the GPUs. We break down how we can account for both issues in the next sections.</p>
+<p>1) The parameter penalty \(p_{\text{param}}\): Ceteris paribus, distributed training often leads to worse model performance due to the individual copies of the models drifting apart between syncs (and not all of this drift can be rectified using syncing). We therefore need to find a way to compensate this in order to buy the same model quality in both the centralised and decentralised setups. One way of achieving this is simply training a larger model to compensate for the quality loss. While an imperfect approximation, we can use the DiLoCo scaling laws [<a class="fnlink" href="#fn-7">7</a>] to find the size \(N'\) at which a model trained on \(M\) sites reaches the same loss as the centralised model [<a class="fnlink" href="#fn-8a">8a</a>]. We call the ratio between the two model sizes \(p_{\text{param}}\):</p>
+<div class="meq">\[p_{\text{param}} = \frac{N'}{N}\]</div>
+<p>Since the bigger model keeps the same number of tokens per parameter, the scaling laws also assume it to be trained on proportionally more tokens, and so</p>
+<div class="meq">\[D' = D \times p_{\text{param}}\]</div>
+<p>Finally, this lets us calculate the amount of time spent on the training computations for the decentralised run with:</p>
+<div class="meq">\[t_{\text{decentralised}} = \frac{6\, N'\, D'}{Q \times \text{MFU}} = \frac{6 N D \times p_{\text{param}}^2}{Q \times \text{MFU}} = t_{\text{centralised}} \times p_{\text{param}}^2\]</div>
+<p>2) Communication time \(t_{\text{comm}}\): Distributed training methods such as DiLoCo [<a class="fnlink" href="#fn-9">9</a>] synchronise across clusters, which adds communication time on top of the computation. To calculate the time needed for a distributed run, we will follow the wall-clock estimate from the DiLoCo scaling laws paper ([<a class="fnlink" href="#fn-7">7</a>], Appendix B). The authors split the time into time spent performing inner steps (where each data-centre performs training like it would using a centralised method) and outer steps where the training syncs across datacenters. We deviate from [<a class="fnlink" href="#fn-7">7</a>] and ignore the communication time of the inner steps within each node, as this is already accounted for by the MFU [<a class="fnlink" href="#fn-10">10</a>]. First we calculate the number of training steps \(T\) using the global batch size \(B\) (which we can itself derive using Section F.2 of [<a class="fnlink" href="#fn-7">7</a>]) and the number of training tokens \(D'\):</p>
+<div class="meq">\[T = \frac{D'}{B}\]</div>
+<p>We then set a communication frequency \(s\). Every \(s\) steps, we need to perform an outer step between the \(M\) compute nodes to sync the model weights across all data centers in our training run. As we will see in our worked example, this can really add up even for comparatively small models. We call the amount of time needed for each outer step \(t_{\text{sync}}\) (the formula for \(t_{\text{sync}}\) is given in [<a class="fnlink" href="#fn-11">11</a>]).</p>
+<p>The total amount of time \(t_{\text{comm}}\) spent on communication between data centers is then:</p>
+<div class="meq">\[t_{\text{comm}} = \frac{T}{s} \times t_{\text{sync}}\]</div>
+<p>As in the previous section, we take G to be the smallest number of GPUs necessary to meet our deadline, making the total amount of time needed for the run:</p>
+<div class="meq">\[t_{\text{wall}} = \underbrace{\frac{6ND \times p^2_{\text{param}}}{G \times Q \times \text{MFU}}}_{\text{compute}} + \underbrace{\frac{T}{s} \times t_{\text{sync}}}_{t_{\text{comm}}}\]</div>
+<p>The end result is that we can express the total number of GPU-hours \(t_{\text{dist}}\) = \(G\) × \(t_{\text{wall}}\) as a function of the bandwidth \(W_{1}\) and latency \(\varepsilon_{1}\), which, unlike the other parameters, we cannot choose ourselves. This drives home the issue that slower bandwidth will have a direct impact on the amount of compute cost. In addition, for the cost of the distributed run, we also need to account for network cost directly as we need to rent connectivity. The relevant model is described in [<a class="fnlink" href="#fn-12">12</a>]. We call the cost of the bandwidth between datacenters \(C_{\text{net}}\) and give the total cost of the decentralised run as:</p>
+<div class="meq">\[C_{\text{decentralised}} = P_d \times t_{\text{dist}} + C_{\text{net}}\]</div>
+<p>where \(P_{d}\) is the average price across all GPU-hours bought from the different sites. This introduces a trade-off between slower but cheaper connections with higher \(t_{\text{comm}}\) or faster, more expensive connections that lower \(t_{\text{dist}}\) and thus the compute cost. We give an example of one such trade-off in the next section.</p>
+<p>In a real-world distributed training run, a buyer would therefore need to know both the network parameters between sites and the market prices for the GPUs and the network connections to decide whether decentralising the run is worth it. The final step is then calculating, using available compute market data, whether there is an allocation of compute connected by a suitable network [<a class="fnlink" href="#fn-13">13</a>] that fits our distribution needs with a lower overall price than the others.</p>
+<h2>Working through an example</h2>
+<p>We assume we want to train a 10B parameter model on 3.2T tokens (16x overtraining [<a class="fnlink" href="#fn-14">14</a>]) in 30 days using bfloat16 with our limit being at most 4 different sites. We choose latency \(\varepsilon_{1}\) = 100 ms to be even more conservative than in [<a class="fnlink" href="#fn-7">7</a>]. This allows us to model the following curve for GPU-hours as a function of bandwidth [<a class="fnlink" href="#fn-15">15</a>]:</p>
+<figure class="figimg"><img src="figure1.png" alt="Figure 1: GPU-hours needed for the distributed run, by bandwidth"></figure>
+<p>Below 9.0 Gbit/s, the communication time would eat up our entire 30-day budget by itself, making the training impossible with any amount of GPUs [<a class="fnlink" href="#fn-16">16</a>]. For comparison, the network used to train INTELLECT-1 had a maximum of 4 Gbit/s [<a class="fnlink" href="#fn-17">17</a>], meaning a run like ours would have to rely on faster inter-data-center connections and/or a lot of clever additional engineering. Additionally we see a rapid initial decline in GPU-hours as the bandwidth rises, as well as quickly diminishing returns beyond about 150 Gbit/s.</p>
+<p>To answer our main question of the breakeven price for centralised versus distributed runs, we first calculate the number of hours needed to finish our training run using centralised training, which comes to 134,800 H100-hours [<a class="fnlink" href="#fn-18">18</a>]. This means that the centralised cost would come to $391,000 assuming we get H100s at $2.90/h (the Ornn H100 index price at the time of writing [<a class="fnlink" href="#fn-19">19</a>]). Below, we plot the average discount across all GPU-hours we'd need to break even on the decentralised run as a function of bandwidth [<a class="fnlink" href="#fn-20">20</a>]:</p>
+<figure class="figimg"><img src="figure2.png" alt="Figure 2: Break-even discount for the distributed run, including bandwidth cost"></figure>
+<p>The figure shows us that a discount of as little as 21.5% for the decentralised compute (55 GPUs each at 4 locations, costing 21.5% less on average than the GPU-hours bought for the centralised run) would be enough to reach breakeven assuming we can rent connections of ~95 Gbit/s. Notice that the curve slopes upward past ~115 Gbit/s as the cost of faster connections begins to offset the GPU-hours saved by faster syncs.</p>
+<p>In reality, an algorithm would run a sweep of different training configurations in order to estimate their respective compute demands. With comprehensive market data on GPU pricing as well as the cost and availability of bandwidth, we could then combine the results of these calculations to find the cost-optimal decentralised compute run much more easily, or decide to stick with centralised training. A calculator based on the values from [<a class="fnlink" href="#fn-7">7</a>] with the same assumptions as the worked example can be found <a href="https://zeno-kujawa.eu/blog/compute-markets-decentralised-training-cost-calculator">here</a>.</p>
+<p>While it's hard to see from public data whether this kind of breakeven is realistic, there could be "leftover compute" that a given provider can't sell to a bulk customer, which would then be offered at a discount. However, it could also be the case that standard bulk discounts apply. In either case, I am hoping to get my hands on this data soon and write a follow-up post.</p>
+<h2>Limitations</h2>
+<p>A couple of simplifying assumptions are scattered across this post, so here's a list of them and how they impact the conclusion:</p>
+<ul><li><strong>Idealised communication: </strong>We follow the wall-clock model of [<a class="fnlink" href="#fn-7">7</a>], where syncs don't overlap with computation, nodes never fail, and we only account for latency once. You'd be well-advised to use a more exact communication model once hundreds of thousands of dollars are on the line, but we will not try to exceed the sophistication of [<a class="fnlink" href="#fn-7">7</a>] in this post.</li><li><strong>Extrapolated overtraining:</strong> The DiLoCo loss gap is measured at 20 tokens per parameter, and [<a class="fnlink" href="#fn-7">7</a>] tests 16× overtraining only up to 2.4B parameters, so we assume the gap carries over to our 10B run [<a class="fnlink" href="#fn-14">14</a>]. If the gap grows with overtraining, the decentralised run needs a bigger model and the break-even discount rises.</li><li><strong>Equal efficiency everywhere: </strong>We assume every site reaches the same 40% MFU as the centralised cluster [<a class="fnlink" href="#fn-6">6</a>,<a class="fnlink" href="#fn-10">10</a>]. In reality, discrepancies in MFU between sites would make synchronisation less efficient as some GPUs wait longer than usual for others.</li><li><strong>Simplified network costs: </strong>We ignore setup fees and minimum contract terms and assume flat per-Mbit/s pricing without egress fees [<a class="fnlink" href="#fn-12">12</a>,<a class="fnlink" href="#fn-21">21</a>]. At hyperscaler egress prices, the decentralised run does not break even.</li><li><strong>Uniform GPUs across data centers: </strong>We assume all sites use the same GPU model. This is not unreasonable as NVIDIA has a dominant market share and H100s have been sold for years. Differences in FLOP/s would make coordination very difficult and introduce new trade-offs between higher per-hour cost and higher communication time in a heterogeneous GPU fleet.</li></ul>
+<h2>Conclusion</h2>
+<p>Using simplified models of the time needed for decentralised training together with price data from compute markets and bandwidth providers, we can analyse the centralise-versus-decentralise decision for training runs. We've shown that for the 10B-parameter training setup we have described, just shopping around for a discount of at least 21.5% on GPU-hours on a compute market by fragmenting compute across 4 sites would be worth it, provided we find a fast connection with free or cheap egress fees. A possible customer set is companies wanting their own model without closing long-term bulk leasing deals for GPUs. As we see bandwidth and egress pricing determining whether decentralising is worth it, pricing them on a compute market is the obvious next step to making the breakeven analysis presented in this post into a real implementation decision.</p>
+<h2>Acknowledgements</h2>
+<p>I thank Tillman Schenk for his useful feedback on this piece.</p>
+<div class="subscribe">
+    <p><b>Get new posts by email</b>Free, delivered via Substack.</p>
+    <a class="btn" href="https://zenokujawa.substack.com/subscribe" target="_blank" rel="noopener noreferrer">Subscribe on Substack</a>
+  </div>
+<h2 id="notes">Notes</h2><ol class="notes">
+<li id="fn-1" data-n="1"><p>For this and all further symbols, refer to the glossary below.</p>
+<div class="tabwrap gloss"><table class="dtab"><thead><tr><th>Symbol</th><th>Meaning</th><th>Value in the worked example</th></tr></thead><tbody><tr><td>\(N\)</td><td>Model parameters</td><td>10B</td></tr><tr><td>\(D\)</td><td>Training tokens for the centralised run</td><td>3.2T</td></tr><tr><td>\(D'\)</td><td>Training tokens for the distributed run, \(p_{\text{param}}\) × \(D\)</td><td>3.29T</td></tr><tr><td>\(C\)</td><td>Training compute, 6\(ND\)</td><td>1.92 × 10²³ FLOP</td></tr><tr><td>\(Q\)</td><td>Peak throughput per GPU</td><td>≈ 3.56 × 10¹⁸ FLOP/h (H100 SXM, 989 TFLOP/s dense BF16)</td></tr><tr><td>MFU</td><td>Model FLOP utilisation</td><td>40%</td></tr><tr><td>\(t_{\text{centralised}}\)</td><td>GPU-hours for the centralised run</td><td>134,800</td></tr><tr><td>\(t_{\text{decentralised}}\)</td><td>GPU-hours for the distributed run, before the synchronisation penalty</td><td>–</td></tr><tr><td>\(t_{\text{dist}}\)</td><td>Total GPU-hours for the distributed run</td><td>–</td></tr><tr><td>\(t_{\text{wall}}\)</td><td>Wall-clock time (deadline) of the run</td><td>720 h</td></tr><tr><td>\(G\)</td><td>Number of GPUs</td><td>188 (centralised); 220 = 4 × 55 (distributed)</td></tr><tr><td>\(G'\)</td><td>GPUs per node, \(G\) / \(M\)</td><td>55</td></tr><tr><td>\(M\)</td><td>Number of compute nodes (sites)</td><td>4</td></tr><tr><td>\(p_{\text{param}}\)</td><td>Parameter penalty multiplier</td><td>1.030</td></tr><tr><td>\(N'\)</td><td>Size of the DiLoCo model with the same loss as the centralised model at size \(N\)</td><td>10.30B</td></tr><tr><td>\(A\), \(\alpha\), \(\beta\)</td><td>Constants of a fitted power law (defined where used)</td><td>–</td></tr><tr><td>\(B\)</td><td>Global batch size in tokens</td><td>1.17M</td></tr><tr><td>\(T\)</td><td>Number of inner training steps, \(D'\) / \(B\)</td><td>2.82M</td></tr><tr><td>\(s\)</td><td>Inner steps between outer syncs</td><td>30</td></tr><tr><td>\(n_{\text{sync}}\)</td><td>Number of outer syncs, \(T\) / \(s\)</td><td>94,000</td></tr><tr><td>\(W_{1}\), \(\varepsilon_{1}\)</td><td>Lowest bandwidth and highest latency between nodes</td><td>\(\varepsilon_{1}\) = 100 ms</td></tr><tr><td>\(t_{\text{sync}}\)</td><td>Time per outer sync</td><td>–</td></tr><tr><td>\(t_{\text{comm}}\)</td><td>Total communication time</td><td>–</td></tr><tr><td>\(d\)</td><td>Break-even discount</td><td>≈21.5% with fast bandwidth and free egress</td></tr></tbody></table></div>
+</li><li id="fn-2" data-n="2"><p>As we will see below, decentralised training introduces a number of trade-offs that require more compute and coordination, both of which scale with the number of locations. In addition, each location needs a minimum number of colocated GPUs to make sure one copy of the model fits into the GPU memory available at each location (around 16 × \(N\) bytes for training, plus activation memory [<a class="fnlink" href="#fn-3">3</a>]). Aware of these trade-offs, we could set a ceiling on how many distinct locations we are able to train on. This is a constraint introduced by economics, as we could theoretically parallelise much further if we accept a prohibitively high bill.</p>
+</li><li id="fn-3" data-n="3"><p>For mixed-precision training with Adam: 2 bytes per parameter each for the bf16 weights and gradients, plus 12 bytes of optimizer state (an fp32 copy of the weights, momentum and variance, 4 bytes each). See <a href="https://blog.eleuther.ai/transformer-math/">Transformer Math 101 (EleutherAI)</a>.</p>
+</li><li id="fn-4" data-n="4"><p>Each token needs 2 FLOP per parameter on the forward pass and 4 on the backward pass.</p>
+</li><li id="fn-5" data-n="5"><p>We assume uniform H100 GPUs (H100 SXM, 80 GB) in this piece.</p>
+</li><li id="fn-6" data-n="6"><p>For example, Meta reports 38–43% MFU for Llama 3 405B on 8,192–16,384 H100s (<a href="https://arxiv.org/abs/2407.21783">Llama Team, 2024</a>, Table 4) and <a href="https://epoch.ai/data/ai-models-documentation/estimation">Epoch AI</a> treats 30–50% as typical for large distributed training runs, so we take 40% as the midpoint.</p>
+</li><li id="fn-6a" data-n="6a"><p>Wall-hours simply means time elapsed on a wall clock, so \(t_{\text{wall}}\) sets the deadline in calendar time.</p>
+</li><li id="fn-7" data-n="7"><p><a href="https://proceedings.neurips.cc/paper_files/paper/2025/hash/99acb4c087266e80b547aed79247266b-Abstract-Conference.html">Charles et al. (2025), Communication-Efficient Language Model Training Scales Reliably and Robustly: Scaling Laws for DiLoCo</a>, NeurIPS 2025.</p>
+</li><li id="fn-8a" data-n="8a"><p>In [<a class="fnlink" href="#fn-7">7</a>], the authors give us a function \(L_{M}\)(\(N\)) describing the loss of a model with \(N\) parameters trained on \(M\) different sites with 20\(N\) tokens for a few values of \(N\) (we take \(M\) = 0 to mean centralised training). To find the size \(N'\) at which a model trained on \(M\) sites reaches the same loss as the centralised model, we set \(L_{M}\)(\(N'\)) = \(L_{0}\)(\(N\)). The paper fits \(L_{M}\)(\(N\)) = \(A\) \(N\)^\(\alpha\) \(M\)^\(\beta\) jointly for \(M\) ∈ {1, 2, 4, 8} ([<a class="fnlink" href="#fn-7">7</a>], Table 11) and gives a value for the centralised training run ([<a class="fnlink" href="#fn-7">7</a>], Table 8), which lets us solve for \(N'\):</p>
+<div class="meq">\[\begin{aligned}
+L_M(N') &amp;= L_0(N) \\
+A\, N'^{\,\alpha} M^{\beta} &amp;= L_0(N) \qquad \big|\ \div\ A\, N^{\alpha} M^{\beta} = L_M(N) \\
+\left( \frac{N'}{N} \right)^{\alpha} &amp;= \frac{L_0(N)}{L_M(N)} \\
+N' &amp;= N \left( \frac{L_0(N)}{L_M(N)} \right)^{1/\alpha} \\
+p_{\text{param}} &amp;= \left( \tfrac{2.090}{2.096} \right)^{1/(-0.0985)} \approx 1.030
+\end{aligned}\]</div>
+</li><li id="fn-8b" data-n="8b"><p>In the worked example, we take the actual measured loss values for a 10B parameter model trained using data-parallel training and DiLoCo on 4 sites with joint-fit hyperparameters ([<a class="fnlink" href="#fn-7">7</a>], Table 4).</p>
+</li><li id="fn-9" data-n="9"><p><a href="https://arxiv.org/abs/2311.08105">Douillard et al. (2023), DiLoCo: Distributed Low-Communication Training of Language Models</a>.</p>
+</li><li id="fn-10" data-n="10"><p>Within each site, the inner steps synchronise gradients exactly as in centralised training, which is already reflected in the 40% MFU, which we use when calculating the compute time in both runs. We assume each site reaches the same MFU as the colocated cluster when performing the inner steps of DiLoCo.</p>
+</li><li id="fn-11" data-n="11"><p>The authors of [<a class="fnlink" href="#fn-7">7</a>] give the time for each sync between datacenters as:</p>
+<div class="meq">\[t_{\text{sync}} = \frac{2 \times N' \times b}{W_1}\left(1 - \frac{1}{M}\right) + \varepsilon_1 \qquad \text{([7], Appendix B.2)}\]</div>
+<p>where \(b\) is the number of bits used to represent each parameter, \(W_{1}\) is the slowest bandwidth between two datacenters that we have to use in our sync, and \(\varepsilon_{1}\) is the longest latency in our network.</p>
+</li><li id="fn-12" data-n="12"><p>We make the simplifying assumption that we pay per Mbit/s per month for a ring of connections between our sites, using the median figure of $0.08 per Mbit/s per month from <a href="https://resources.telegeography.com/ip-transit-price-erosion-significant-regional-differences-remain">TeleGeography</a> (weighted median for key US and European cities, Q2 2026). We also assume no egress fees, as is currently the case for some neoclouds such as CoreWeave and Lambda (<a href="https://www.spheron.network/blog/gpu-cloud-egress-data-transfer-costs-ai-workloads-2026/">Spheron, 2026</a>). The total cost of networking \(C_{\text{net}}\) is then:</p>
+<div class="meq">\[C_{\text{net}} = M \times 0.08\ \tfrac{\text{USD}}{\text{Mbit/s} \cdot \text{month}} \times W_1 \times 1\ \text{month}\]</div>
+</li><li id="fn-13" data-n="13"><p>To make buying the cheapest decentralised run possible, compute markets should therefore also provide data (and possibly pricing) for the connections between sites.</p>
+</li><li id="fn-14" data-n="14"><p>The DiLoCo scaling-laws paper tests 16× overtraining only up to 2.4B parameters, where DiLoCo's loss gap to data-parallel training stays roughly constant ([<a class="fnlink" href="#fn-7">7</a>], Figure 7). For our 10B model we extrapolate from these results and assume the same holds.</p>
+</li><li id="fn-15" data-n="15"><p>For the decentralised run, we derive \(p_{\text{param}}\) = 1.030 [<a class="fnlink" href="#fn-8b">8b</a>] and model the batch size \(B\) for \(M\) = 4 with the DiLoCo scaling laws ([<a class="fnlink" href="#fn-7">7</a>], Table 11), which gives about 1.17 million tokens. With \(D'\) = 3.29T tokens and \(s\) = 30 inner steps between outer syncs [<a class="fnlink" href="#fn-7">7</a>], this gives \(T\) ≈ 2.82 million training steps and \(n_{\text{sync}}\) ≈ 94,000 outer syncs:</p>
+<div class="meq">\[\begin{aligned}
+B &amp;= 14.521 \cdot N'^{\,0.4695} \cdot M^{0.3399} = 14.521 \times (1.030 \times 10^{10})^{0.4695} \times 4^{0.3399} \approx 1.168 \times 10^{6}\ \text{tokens} \\
+T &amp;= \frac{D'}{B} = \frac{3.29 \times 10^{12}}{1.168 \times 10^{6}} \approx 2.82 \times 10^{6}\ \text{steps} \\
+n_{\text{sync}} &amp;= \frac{T}{s} = \frac{2.82 \times 10^{6}}{30} \approx 94{,}000
+\end{aligned}\]</div>
+</li><li id="fn-16" data-n="16"><p>Below a minimum bandwidth, the outer syncs alone take longer than the 30-day deadline, so no number of GPUs can finish the run in time. We can find the lower bound for \(W_{1}\) with:</p>
+<div class="meq">\[W_1 &gt; \frac{2bN'\left(1 - \frac{1}{M}\right) \times n_{\text{sync}}}{t_{\text{wall}} - n_{\text{sync}} \times \varepsilon_1} = \frac{2.47 \times 10^{11}\ \text{bit} \times 94{,}000}{2.592 \times 10^{6}\ \text{s} - 9{,}400\ \text{s}} \approx 9.0\ \text{Gbit/s}\]</div>
+<p>The real lower bound is higher, as we cannot have an arbitrary amount of data parallelism.</p>
+</li><li id="fn-17" data-n="17"><p><a href="https://arxiv.org/abs/2412.01152">Prime Intellect (2024), INTELLECT-1 Technical Report</a>, Section 2: "In our setting, the maximum available bandwidth between nodes is limited to 500 Mb to 4 Gb/s."</p>
+</li><li id="fn-18" data-n="18"><p>For the centralised run, with training compute \(C\), H100-hours \(t_{\text{centralised}}\) at 40% MFU, and the number of H100s \(G\) needed to finish within 720 hours, and for the compute-only H100-hours \(t_{\text{decentralised}}\) of the decentralised run:</p>
+<div class="meq">\[\begin{aligned}
+C &amp;= 6 \times 10^{10} \times 3.2 \times 10^{12} = 1.92 \times 10^{23}\ \text{FLOP} \\
+t_{\text{centralised}} &amp;= \frac{1.92 \times 10^{23}}{0.40 \times 989 \times 10^{12} \times 3600} = \frac{1.92 \times 10^{23}}{1.424 \times 10^{18}} \approx 1.348 \times 10^{5}\ \text{GPU-hours} \\
+G_{\text{central}} &amp;= \left\lceil \frac{1.348 \times 10^{5}}{720} \right\rceil = \lceil 187.2 \rceil = 188\ \text{H100s} \\
+t_{\text{decentralised}} &amp;= t_{\text{centralised}} \times p_{\text{param}}^2 = 1.348 \times 10^{5} \times 1.0295^2 \approx 1.429 \times 10^{5}\ \text{GPU-hours}
+\end{aligned}\]</div>
+</li><li id="fn-19" data-n="19"><p><a href="https://data.ornn.com/">Ornn Compute Price Index (OCPI)</a>, H100 SXM, settled at $2.90 per GPU-hour on November 20, 2026. The index is a volume-weighted average of transacted on-demand rental prices (<a href="https://data.ornn.com/methodology">methodology</a>).</p>
+</li><li id="fn-20" data-n="20"><p>The breakeven point is reached when the cost of the centralised and decentralised runs are the same:</p>
+<div class="meq">\[t_{\text{dist}} \times P_d + C_{\text{net}} = t_{\text{centralised}} \times P_c\]</div>
+<p>so the breakeven point is reached when the discount \(d\) = 1 − \(P_{d}\) / \(P_{c}\) is:</p>
+<div class="meq">\[d = 1 - \frac{t_{\text{centralised}}}{t_{\text{dist}}} + \frac{C_{\text{net}}}{P_c \times t_{\text{dist}}}\]</div>
+</li><li id="fn-21" data-n="21"><p>With egress fees, the data transfer becomes a significant cost: each site sends about 31 GB per outer sync, which comes out to about 2.9 PB over the run, so the four sites together transfer almost 12 PB. Even at $0.05 per GB, the lowest hyperscaler rate in the same comparison (<a href="https://www.spheron.network/blog/gpu-cloud-egress-data-transfer-costs-ai-workloads-2026/">Spheron, 2026</a>), this would add roughly $580,000, about 1.5 times the cost of the compute itself.</p>
+</li></ol>
+</div></div>
+</body>
+</html>
