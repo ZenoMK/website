@@ -76,6 +76,9 @@ details summary { cursor: pointer; color: var(--ink-2); margin-top: 8px; }
 .notes { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 6px; }
 .notes:empty { display: none; }
 .notes li { background: var(--warn-bg); color: var(--warn-ink); border-radius: 8px; padding: 8px 10px; font-size: 13px; overflow-wrap: anywhere; }
+.notes li.bad { background: var(--bad-bg); color: var(--bad-ink); font-weight: 600; }
+.chart { position: relative; }
+.charts.blackout .chart::after { content: ""; position: absolute; inset: 0; background: #000; opacity: .88; border-radius: inherit; }
 button.small { font-size: 12px; padding: 2px 8px; }
 button:disabled { opacity: .5; cursor: default; }
 .err { color: var(--bad-ink); background: var(--bad-bg); padding: 10px; border-radius: 8px; }
@@ -637,11 +640,15 @@ globalThis.DilocoModel = DilocoModel;
     "penalty-below-one": () => `At 10B, the paper measured slightly lower loss for DiLoCo with ${m("M = 1")} or 2 than for data-parallel training, so the decentralised run needs a slightly smaller model (${m("p_\\mathrm{param} < 1")}). This reflects the paper's measurements, not a calculator bug.`,
     "penalty-fit-fallback": () => `${m("M = 8")} was only tested up to 2.4B parameters; the penalty at 10B uses the fitted scaling law, not a measured loss.`,
   };
+  // d* > 1 means the decentralised run only breaks even at a negative GPU price.
+  const noBreakeven = (cfg, r) => cfg.sites !== DP_SITES && r.breakeven_discount !== null && r.breakeven_discount > 1;
   function renderNotes(r, cfg, saw) {
     const items = r.warnings.filter((w) => w.code in NOTES).map((w) => NOTES[w.code]());
+    const bad = noBreakeven(cfg, r)
+      ? ['<li class="bad">No breakeven price found for this configuration, even a price of $0/GPU-h would be too expensive.</li>'] : [];
     if (saw) for (const t of saw.ties) items.push(`Equally cheap: ${gpuSplit(cfg, t)} at ${roundUp01(t.w).toFixed(1)} Gbit/s ` +
       `(${m("d^*")} = ${(100 * t.d).toFixed(4)}% vs ${(100 * saw.best.d).toFixed(4)}% for ${gpuSplit(cfg, saw.best)} at ${roundUp01(saw.best.w).toFixed(1)} Gbit/s).`);
-    $("notes").innerHTML = items.map((x) => `<li>${x}</li>`).join("");
+    $("notes").innerHTML = bad.join("") + items.map((x) => `<li>${x}</li>`).join("");
   }
 
   function renderDetails(cfg, r) {
@@ -798,6 +805,7 @@ globalThis.DilocoModel = DilocoModel;
     }
     const saw = cfg.sites === DP_SITES ? null : sawtooth(cfg, 0.01, 1000); // same range as "Find cheapest W₁"
     renderTiles(cfg, r); renderNotes(r, cfg, saw); renderDetails(cfg, r); renderCharts(cfg, r, saw);
+    document.querySelector(".charts").classList.toggle("blackout", noBreakeven(cfg, r));
     $("cheapest").disabled = saw === null;
     typeset();
   }
