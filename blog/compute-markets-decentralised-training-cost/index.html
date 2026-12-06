@@ -206,8 +206,9 @@ window.MathJax = { tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\
   .notes li::before{left:-30px; width:25px;}
   .col > ul{padding-left:20px; margin:0 0 17px;}
   .col > ul li{font-size:17px; line-height:1.62; margin-bottom:8px;}
-  .meq{overflow-x:auto; overflow-y:hidden; margin:6px 0 18px; font-size:15px; color:var(--text);}
-  .notes .meq{font-size:12.5px; margin:4px 0 10px;}
+  .meq{overflow-x:auto; overflow-y:hidden; margin:0 0 10px; padding:6px 0 8px; font-size:15px; color:var(--text);}
+  .meq mjx-container[display="true"]{margin:0.5em 0 !important;} /* room for tall fractions/underbraces inside the clip box */
+  .notes .meq{font-size:12.5px; margin:0 0 6px; padding:4px 0 4px;}
   mjx-container{color:var(--text);}
   p mjx-container[jax="CHTML"]{font-size:96%;}
   .figimg{margin:30px 0 34px; width:860px; max-width:calc(100vw - 48px); margin-left:50%; transform:translateX(-50%);}

@@ -648,7 +648,7 @@ globalThis.DilocoModel = DilocoModel;
     const rows = (title, items) => `<table><tr><td class="grp" colspan="2">${title}</td></tr>` +
       items.map(([k, v, src]) => `<tr><td>${k}${src ? ` <span class="src">${src}</span>` : ""}</td><td>${v}</td></tr>`).join("") + "</table>";
     const left = rows("Centralised (data-parallel)", [
-      [`FLOPs ${m("C = 6ND")}`, fmt(r.flops)], [`GPU-hours ${m("t_c")}`, fmt(r.central_gpu_hours)], [`GPUs ${m("G_c")}`, r.central_gpus],
+      [`Training compute ${m("C = 6ND")}`, fmt(r.flops) + " FLOP"], [`GPU-hours ${m("t_c")}`, fmt(r.central_gpu_hours)], [`GPUs ${m("G_c")}`, r.central_gpus],
       [m("\\mathrm{Cost}_c"), usd(r.central_cost)],
       [`Overtraining ${m("\\lambda = D/20N")}`, fmt(r.overtrain_multiplier) + "×"],
       ["Loss, fitted", fmt(r.loss_dp_fit, 4), "T8"], ["Loss, measured", fmt(r.loss_dp_measured, 4), "T4"],
