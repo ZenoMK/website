@@ -6,9 +6,9 @@
 <title>Can compute markets lower GPU expenses via decentralised training?</title>
 <meta name="description" content="Could buying fragmented GPU capacity on a compute market and training with DiLoCo beat a centralised run? A breakeven analysis for a 10B-parameter model.">
 <script>
-window.MathJax = { tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]] }, chtml: { displayOverflow: "overflow" } };
+window.MathJax = { tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]] }, svg: { fontCache: "global" } };
 </script>
-<script src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-chtml.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js" defer></script>
 <style>
   :root{
     --paper:#EDEEEA; --ink:#1A2430; --text:#26303C; --muted:#68717C; --faint:#8D959D;
@@ -210,7 +210,7 @@ window.MathJax = { tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\
   .meq mjx-container[display="true"]{margin:0.5em 0 !important;} /* room for tall fractions/underbraces inside the clip box */
   .notes .meq{font-size:12.5px; margin:0 0 6px; padding:4px 0 4px;}
   mjx-container{color:var(--text);}
-  p mjx-container[jax="CHTML"]{font-size:96%;}
+  p mjx-container[jax="SVG"]{font-size:96%;}
   .figimg{margin:30px 0 34px; width:860px; max-width:calc(100vw - 48px); margin-left:50%; transform:translateX(-50%);}
   .figimg img{display:block; width:100%; height:auto;}
   .gloss{margin:6px 0 12px;}
@@ -296,7 +296,7 @@ N' &amp;= N \left( \frac{L_0(N)}{L_M(N)} \right)^{1/\alpha} \\
 p_{\text{param}} &amp;= \left( \tfrac{2.090}{2.096} \right)^{1/(-0.0985)} \approx 1.030
 \end{aligned}\]</div>
 </li><li id="fn-8b" data-n="8b"><p>In the worked example, we take the actual measured loss values for a 10B parameter model trained using data-parallel training and DiLoCo on 4 sites with joint-fit hyperparameters (<a class="cite" href="#ref-charles2025">Charles et al., 2025</a>, Table 4).</p>
-</li><li id="fn-9" data-n="9"><p>Within each site, the inner steps synchronise gradients exactly as in centralised training, which is already reflected in the 40% MFU, which we use when calculating the compute time in both runs. We assume each site reaches the same MFU as the colocated cluster when performing the inner steps of DiLoCo.</p>
+</li><li id="fn-9" data-n="9"><p>Within each site, the inner steps synchronise gradients as in centralised training, which is already reflected in the 40% MFU, which we use when calculating the compute time in both runs. We assume each site reaches the same MFU as the colocated cluster when performing the inner steps of DiLoCo.</p>
 </li><li id="fn-10" data-n="10"><p><a class="cite" href="#ref-charles2025">Charles et al.</a> (2025, Appendix B.2) give the time for each sync between data centers as:</p>
 <div class="meq">\[t_{\text{sync}} = \frac{2 \times N' \times b}{W_1}\left(1 - \frac{1}{M}\right) + \varepsilon_1\]</div>
 <p>where \(b\) is the number of bits used to represent each parameter, \(W_{1}\) is the slowest bandwidth between two data centers that we have to use in our sync, and \(\varepsilon_{1}\) is the longest latency in our network.</p>
