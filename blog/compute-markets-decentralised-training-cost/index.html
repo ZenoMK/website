@@ -292,10 +292,10 @@ window.MathJax = { tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\
 L_M(N') &amp;= L_0(N) \\
 A\, N'^{\,\alpha} M^{\beta} &amp;= L_0(N) \qquad \big|\ \div\ A\, N^{\alpha} M^{\beta} = L_M(N) \\
 \left( \frac{N'}{N} \right)^{\alpha} &amp;= \frac{L_0(N)}{L_M(N)} \\
-N' &amp;= N \left( \frac{L_0(N)}{L_M(N)} \right)^{1/\alpha} \\
-p_{\text{param}} &amp;= \left( \tfrac{2.090}{2.096} \right)^{1/(-0.0985)} \approx 1.030
+N' &amp;= N \left( \frac{L_0(N)}{L_M(N)} \right)^{1/\alpha}
 \end{aligned}\]</div>
-</li><li id="fn-8b" data-n="8b"><p>In the worked example, we take the actual measured loss values for a 10B parameter model trained using data-parallel training and DiLoCo on 4 sites with joint-fit hyperparameters (<a class="cite" href="#ref-charles2025">Charles et al., 2025</a>, Table 4).</p>
+</li><li id="fn-8b" data-n="8b"><p>In the worked example, we take the actual measured loss values for a 10B parameter model trained using data-parallel training and DiLoCo on 4 sites with joint-fit hyperparameters (<a class="cite" href="#ref-charles2025">Charles et al., 2025</a>, Table 4):</p>
+<div class="meq">\[p_{\text{param}} = \left( \tfrac{2.090}{2.096} \right)^{1/(-0.0985)} \approx 1.030\]</div>
 </li><li id="fn-9" data-n="9"><p>Within each site, the inner steps synchronise gradients as in centralised training, which is already reflected in the 40% MFU, which we use when calculating the compute time in both runs. We assume each site reaches the same MFU as the colocated cluster when performing the inner steps of DiLoCo.</p>
 </li><li id="fn-10" data-n="10"><p><a class="cite" href="#ref-charles2025">Charles et al.</a> (2025, Appendix B.2) give the time for each sync between data centers as:</p>
 <div class="meq">\[t_{\text{sync}} = \frac{2 \times N' \times b}{W_1}\left(1 - \frac{1}{M}\right) + \varepsilon_1\]</div>
